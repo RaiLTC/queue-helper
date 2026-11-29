@@ -92,7 +92,7 @@ export const StrainGraph = ({ store, wide = false }: { store: Store, wide?: bool
 						<text className="axis" x={x(h * 3600)} y={Y1 + 20}>{h ? `${h} h` : TEXT.overview.now}</text>
 					</g>
 				))}
-				<path className="strain" d={line} />
+				<path className="strain" d={line} pathLength={1} />
 				{dot && (
 					<>
 						<line className="cursor" x1={x(dot.t)} x2={x(dot.t)} y1={Y0} y2={Y1} />

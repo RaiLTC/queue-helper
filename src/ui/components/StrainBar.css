@@ -19,3 +19,12 @@
 .ghost-time.after { transform: translateX(6px); }
 .ghost-time.before { transform: translateX(calc(-100% - 6px)); }
 .bar-summary { width: 270px; padding-left: 20px; border-left: 0.5px solid var(--line); line-height: 1.5; }
+
+/* motion: the sections grow in from the left one by one, then the needles drop into place and the label rises */
+.bar-seg { transform-origin: left; animation: qh-grow-x var(--dur-4) var(--ease-out) both; }
+.bar-needle { animation: qh-drop var(--dur-3) var(--ease-pop) 300ms both; }
+.bar-needle.ghost, .ghost-time { animation: qh-fade var(--dur-3) var(--ease-out) 420ms both; }
+.bar-needle.ghost { transition: left 90ms linear; }
+.ghost-time { transition: left 90ms linear; }
+.bar-label > * { animation: qh-rise var(--dur-3) var(--ease-out) 200ms both; }
+.stage-name { display: inline-block; }

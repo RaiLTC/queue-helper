@@ -11,3 +11,9 @@
 .rail-item:hover .rail-icon { background: var(--hover); }
 .rail-item.on { color: var(--text); }
 .rail-item.on .rail-icon { color: var(--ink); background: var(--soft); }
+
+/* motion: the pill fades in under the icon, the icon lifts on hover, gives under the click and pops when its tab opens */
+.rail-icon { transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.rail-item:hover .rail-icon { transform: translateY(-1px); }
+.rail-item:active .rail-icon { transform: scale(0.92); }
+.rail-item.on .rail-icon .icon { animation: qh-pop var(--dur-3) var(--ease-pop); }

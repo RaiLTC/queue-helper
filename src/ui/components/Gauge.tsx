@@ -2,6 +2,7 @@
 // highlighted, a solid needle marks now and, with a forecast, a dashed one where you'll be (the end of the
 // look-ahead, or the graph's hovered time).
 
+import type { CSSProperties } from 'react';
 import { durShort, pctText } from '../format.js';
 import { type Store, useStore } from '../store.js';
 import { useStrainView } from '../strainView.js';
@@ -21,7 +22,8 @@ const arc = (from: number, to: number): string => {
 };
 const Needle = ({ at, from, to, className }: { at: number, from: number, to: number, className: string }) => {
 	const [x1, y1] = point(at, from), [x2, y2] = point(at, to);
-	return <line className={className} x1={x1} y1={y1} x2={x2} y2={y2} />;
+	// --from: how far back to the gauge's start it swings in from, when it's drawn
+	return <line className={className} x1={x1} y1={y1} x2={x2} y2={y2} style={{ '--from': `${-SWEEP * at}deg` } as CSSProperties} />;
 };
 
 export const Gauge = ({ store }: { store: Store }) => {
@@ -38,7 +40,7 @@ export const Gauge = ({ store }: { store: Store }) => {
 			<div className="gauge">
 				<svg viewBox="-10 -12 190 145" aria-hidden="true">
 					{ZONES.map((z, i) => (
-						<path key={z.id} d={arc(edges[i]! + GAP, Math.max(edges[i]! + GAP, edges[i + 1]! - GAP))} stroke={z.color} className={z === current ? 'zone on' : 'zone'} />
+						<path key={z.id} d={arc(edges[i]! + GAP, Math.max(edges[i]! + GAP, edges[i + 1]! - GAP))} stroke={z.color} className={z === current ? 'zone on' : 'zone'} pathLength={1} style={{ animationDelay: `${i * 70}ms` }} />
 					))}
 					{ghost !== null && label && view.ghost && (
 						<>

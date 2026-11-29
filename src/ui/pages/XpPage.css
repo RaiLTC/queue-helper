@@ -16,3 +16,18 @@
 
 .good { color: #5dcaa5; }
 .warn { color: var(--pushing); }
+
+/* a skill: its icon in its colour, then its name */
+.skill-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.skill-icon { display: inline-flex; flex: none; }
+.skill-icon .icon { width: 16px; height: 16px; }
+
+/* motion: the stats come in one after another; each skill's bar fills from the left a beat after the one above it,
+   its icon popping as it starts */
+.xp-stats > .stat { animation: qh-rise var(--dur-3) var(--ease-out) both; }
+.xp-stats > .stat:nth-child(2) { animation-delay: 40ms; } .xp-stats > .stat:nth-child(3) { animation-delay: 80ms; }
+.xp-stats > .stat:nth-child(4) { animation-delay: 120ms; } .xp-stats > .stat:nth-child(5) { animation-delay: 160ms; }
+.stat-value { font-variant-numeric: tabular-nums; }
+.xp-skill .xp-bar i { animation: qh-grow-x var(--dur-4) var(--ease-out) both; animation-delay: calc(150ms + var(--i, 0) * 35ms); }
+.xp-skill .skill-icon { animation: qh-pop var(--dur-3) var(--ease-pop) both; animation-delay: calc(150ms + var(--i, 0) * 35ms); }
+.xp-row:not(.xp-head) { transition: background var(--dur-1); }

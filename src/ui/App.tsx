@@ -70,6 +70,7 @@ export const App = ({ store, version, onScan, onStop, onClose, onView, onSetting
 	const passThrough = useStore(store, (s) => s.passThrough);
 	const chatHole = useStore(store, (s) => s.chatHole);
 	const fadeState = useStore(store, (s) => s.fade);
+	const scannedAt = useStore(store, (s) => s.forecast?.scannedAt ?? 0);
 
 	const latest = latestVersion();
 	const unread = !!latest && (!settings.seenVersion || newer(latest, settings.seenVersion));
@@ -91,14 +92,17 @@ export const App = ({ store, version, onScan, onStop, onClose, onView, onSetting
 			<div className="body">
 				<Rail tab={view} onTab={(t) => onView(t)} />
 				<main className="content">
-					{view === 'settings' ? <Boundary><SettingsPage store={store} onChange={onSettings} /></Boundary>
-						: view === 'whatsnew' ? <Boundary><WhatsNew seenBefore={seenBefore()} /></Boundary>
+					{/* keyed by the view and the scan: a new page, or a new forecast, comes in card by card */}
+					{view === 'settings' ? <div className="view" key="settings"><Boundary><SettingsPage store={store} onChange={onSettings} /></Boundary></div>
+						: view === 'whatsnew' ? <div className="view" key="whatsnew"><Boundary><WhatsNew seenBefore={seenBefore()} /></Boundary></div>
 							: (
 								<>
 									<ScanBar store={store} onScan={onScan} onStop={onStop} />
-									{tab === 'overview' ? <Overview store={store} />
-										: tab === 'xp' ? <Boundary><XpPage store={store} onSettings={onSettings} /></Boundary>
-											: <div className="card empty">{TEXT.comingSoon}</div>}
+									<div className="view" key={`${view}:${scannedAt}`}>
+										{tab === 'overview' ? <Overview store={store} />
+											: tab === 'xp' ? <Boundary><XpPage store={store} onSettings={onSettings} /></Boundary>
+												: <div className="card empty">{TEXT.comingSoon}</div>}
+									</div>
 								</>
 							)}
 				</main>

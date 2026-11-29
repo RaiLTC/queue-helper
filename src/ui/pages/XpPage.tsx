@@ -1,13 +1,15 @@
 // The XP page: a quick overview (the XP rate, over the look-ahead, per loop, medals and genetics), then a
 // breakdown per skill or per map. Every rate follows the Per hour / minute / second choice.
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { MODES } from '../../core/modes/index.js';
 import type { SkillXp, XpSummary } from '../../core/scan.js';
 import type { RateUnit, Settings, XpView } from '../../settings.js';
 import { TEXT } from '../../text.js';
 import { Segmented } from '../components/controls.js';
+import { Icon, isIcon } from '../components/Icon.js';
 import { xpText } from '../format.js';
+import { useCountUp, useMotion } from '../motion.js';
 import { type Store, useStore } from '../store.js';
 
 const T = TEXT.xp;
@@ -15,8 +17,19 @@ const SECONDS: Record<RateUnit, number> = { h: 3600, m: 60, s: 1 };
 const RATE_LABEL: Record<RateUnit, string> = { h: T.perHour, m: T.perMinute, s: T.perSecond };
 /** Above this far apart, the simulator and your plays disagree (amber). */
 const OFF_LIMIT = 0.25;
-// one colour per skill, for the bars (the stage colours stay for strain)
-const SKILL_COLORS = ['#4f9cf5', '#5fc3c0', '#e8c147', '#ff66aa', '#f0883e', '#c084fc', '#7dd3fc', '#a3e635', '#fb7185', '#94a3b8', '#fcd34d'];
+// one colour per skill, for its icon and bar (the stage colours stay for strain). Picked to sit far apart from each
+// other (OKLab) and to read on the cards
+const SKILL_COLORS: Record<string, string> = {
+	accuracy: '#3b82f6', speed: '#ef4444', stamina: '#e8c147', jackspeed: '#ff66aa', coordination: '#f0883e', release: '#c084fc',
+	reading: '#7dd3fc', consistency: '#a3e635', concentration: '#e5e7eb', speedjam: '#94a3b8', memory: '#22c55e',
+};
+const colorOf = (id: string) => SKILL_COLORS[id] ?? '#8b8c96';
+/** A skill's name with its icon in its colour. */
+const SkillName = ({ id }: { id: string }) => (
+	<span className="skill-name">{isIcon(id) && <span className="skill-icon" style={{ color: colorOf(id) }}><Icon name={id} /></span>}<span className="ellipsis">{nameOf(id)}</span></span>
+);
+/** A number that counts up to its value when it appears or changes. */
+const Count = ({ value, format, animate }: { value: number, format: (v: number) => string, animate: boolean }) => <>{format(useCountUp(value, animate))}</>;
 
 // the forecast engine is 4K only so far (see core/game.js SKILLS)
 const nameOf = (id: string) => MODES['4k']!.skillNames[id] ?? id;
@@ -38,10 +51,10 @@ const SkillTable = ({ xp, unit, hours }: { xp: XpSummary, unit: RateUnit, hours:
 	return (
 		<div className="card">
 			<div className="xp-row xp-skill xp-head"><span>{T.skill}</span><span /><span>{RATE_LABEL[unit]}</span><span>{T.inH(hours)}</span><span>{T.share}</span></div>
-			{order.map((s) => (
-				<div className="xp-row xp-skill" key={s.id}>
-					<span>{nameOf(s.id)}</span>
-					<span className="xp-bar"><i style={{ transform: `scaleX(${s.total / top})`, background: SKILL_COLORS[xp.skills.indexOf(s) % SKILL_COLORS.length] }} /></span>
+			{order.map((s, k) => (
+				<div className="xp-row xp-skill" key={s.id} style={{ '--i': k } as CSSProperties}>
+					<SkillName id={s.id} />
+					<span className="xp-bar"><i style={{ transform: `scaleX(${s.total / top})`, background: colorOf(s.id) }} /></span>
 					<span>{rateText(s.total, xp.span, unit)}</span>
 					<span>{xpText(s.total)}</span>
 					<span className="muted">{Math.round((s.total / all) * 100)}%</span>
@@ -72,7 +85,7 @@ const Check = ({ xp, unit }: { xp: XpSummary, unit: RateUnit }) => {
 				const o = offOf(s);
 				return (
 					<div className="xp-row xp-check" key={s.id}>
-						<span>{nameOf(s.id)}</span>
+						<SkillName id={s.id} />
 						<span className="muted">{rateText(s.sim, xp.span, unit)}</span>
 						<span>{rateText(s.total, xp.span, unit)}</span>
 						{/* Speed Jam and Memory follow each map's Tries, so past plays can't check them: a dash */}
@@ -90,6 +103,7 @@ export const XpPage = ({ store, onSettings }: { store: Store, onSettings: (patch
 	const unit = useStore(store, (s) => s.settings.rateUnit);
 	const view = useStore(store, (s) => s.settings.xpView);
 	const unsupported = useStore(store, (s) => s.unsupported);
+	const animate = useMotion(store);
 	if (unsupported) return <div className="card empty">{(TEXT.errors.noForecast as (m: string) => string)(unsupported)}</div>;
 	if (!f) return <div className="card empty">{TEXT.overview.start}</div>;
 	const { xp } = f;
@@ -98,9 +112,9 @@ export const XpPage = ({ store, onSettings }: { store: Store, onSettings: (patch
 	return (
 		<>
 			<div className="xp-stats">
-				<Stat label={RATE_LABEL[unit]}>{rateText(total, xp.span, unit)}</Stat>
-				<Stat label={T.inHours(f.hours)}>{xpText(total)}</Stat>
-				<Stat label={T.perLoop}>{xp.perLoop ? xpText(xp.perLoop) : '–'}</Stat>
+				<Stat label={RATE_LABEL[unit]}><Count value={(total / xp.span) * SECONDS[unit]} format={(v) => rateText(v * xp.span / SECONDS[unit], xp.span, unit)} animate={animate} /></Stat>
+				<Stat label={T.inHours(f.hours)}><Count value={total} format={xpText} animate={animate} /></Stat>
+				<Stat label={T.perLoop}>{xp.perLoop ? <Count value={xp.perLoop} format={xpText} animate={animate} /> : '–'}</Stat>
 				<Stat label={T.medals}>{xp.medals ? xpLabel(xp.medals) : T.none}</Stat>
 				<Stat label={T.genetics}>{xp.genetics ? (xp.genetics.min === xp.genetics.max ? xpLabel(xp.genetics.max) : `${xpLabel(xp.genetics.min)}–${xp.genetics.max.toFixed(2)}`) : T.none}</Stat>
 			</div>

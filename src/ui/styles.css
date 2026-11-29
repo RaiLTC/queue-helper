@@ -34,7 +34,27 @@
 	--radius-sm: 8px;
 	--control: 32px;
 	--ease: 150ms ease;
+
+	/* motion: short and quick to settle (transform and opacity only), so it reads as feedback, never as waiting */
+	--dur-1: 120ms;  /* presses, hovers */
+	--dur-2: 200ms;  /* small things appearing: the window, a tab's icon */
+	--dur-3: 320ms;  /* a page's cards coming in */
+	--dur-4: 650ms;  /* drawing data: bars, arcs, the graph line, needles */
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);  /* a little overshoot, for small things only */
+	--stagger: 40ms;
 }
+
+@keyframes qh-open { from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); } }
+@keyframes qh-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes qh-fade { from { opacity: 0; } }
+@keyframes qh-pop { from { transform: scale(0.6); } }
+@keyframes qh-grow-x { from { transform: scaleX(0); } }
+@keyframes qh-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes qh-drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes qh-ping { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+@keyframes qh-sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -57,6 +77,7 @@
 	border-radius: 12px;
 	box-shadow: 0 24px 80px rgb(0 0 0 / 55%);
 	transition: opacity 200ms ease;
+	animation: qh-open var(--dur-2) var(--ease-out);
 }
 .window[hidden] { display: none; }
 .window::-webkit-scrollbar { width: 8px; }
@@ -99,6 +120,18 @@ button:disabled { cursor: default; opacity: 0.4; }
 	font-weight: 500; color: var(--on); background: var(--a); border: 0; border-radius: var(--radius-sm);
 }
 .btn:hover { filter: brightness(1.1); }
+/* every button gives a little under the click */
+.btn, .btn-outline { transition: transform var(--dur-1) var(--ease-out), filter var(--dur-1), background var(--dur-1); }
+.btn:active:not(:disabled), .btn-outline:active:not(:disabled) { transform: scale(0.96); }
+
+/* a page (or a fresh scan) comes in card by card: the first five each a little after the one before */
+.view { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.view > * { animation: qh-rise var(--dur-3) var(--ease-out) both; }
+.view > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.view > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.view > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+.view > :nth-child(n + 5) { animation-delay: calc(var(--stagger) * 4); }
+.overview-top > :nth-child(2) { animation: qh-rise var(--dur-3) var(--ease-out) both; animation-delay: var(--stagger); }
 
 .btn-outline { flex: none; height: 30px; padding: 0 14px; background: none; border: 1px solid #3a3b45; border-radius: var(--radius-sm); }
 .btn-outline:hover { background: var(--hover); }

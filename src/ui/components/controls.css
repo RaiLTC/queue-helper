@@ -31,3 +31,11 @@
 .slider input:hover::-webkit-slider-thumb { background: var(--text); }
 .slider input:active::-webkit-slider-thumb { background: var(--a); transform: scale(1.2); }
 .slider output { width: 34px; text-align: right; color: var(--muted); font-size: var(--fs-small); }
+
+/* motion: the choice slides its highlight over; steppers give under the click */
+.segmented button { transition: color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+.segmented button:active, .stepper button:active:not(:disabled) { transform: scale(0.94); }
+.stepper button { transition: color var(--dur-1), background var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.switch:active::after { width: 17px; }
+.switch[aria-checked='true']:active::after { transform: translateX(13px); }
+.switch::after { transition: transform var(--dur-2) var(--ease-pop), width var(--dur-1) var(--ease-out), background var(--dur-2); }

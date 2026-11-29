@@ -9,7 +9,7 @@ const TABS: { id: TabId, icon: IconName }[] = [
 	{ id: 'overview', icon: 'gauge' },
 	{ id: 'xp', icon: 'chart' },
 	{ id: 'levels', icon: 'stairs' },
-	{ id: 'jam', icon: 'brain' },
+	{ id: 'jam', icon: 'jam' },
 	{ id: 'suggest', icon: 'bulb' },
 ];
 

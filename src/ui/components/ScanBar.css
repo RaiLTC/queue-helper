@@ -20,3 +20,8 @@
 }
 .progress i { position: absolute; inset: 0; background: var(--line); transform-origin: right; transform: scaleX(1); }
 .btn-stop { color: #fff; background: var(--danger); }
+
+/* motion: the progress glides between updates, and a soft sheen runs along it while the scan works */
+.progress i { transition: transform 300ms var(--ease-out); }
+.progress::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent); animation: qh-sheen 1.4s var(--ease-in-out) infinite; }
+.scan-mid > * { animation: qh-fade var(--dur-2) var(--ease-out); }

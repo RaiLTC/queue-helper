@@ -38,7 +38,7 @@ export const StrainBar = ({ store }: { store: Store }) => {
 				<div className="bar-track" aria-hidden="true">
 					{ZONES.map((z, k) => (
 						<span key={z.id} className={z === current ? 'bar-seg on' : 'bar-seg'}
-							style={{ left: pct(edges[k]!), width: pct(edges[k + 1]! - edges[k]!), background: z.color }} />
+							style={{ left: pct(edges[k]!), width: pct(edges[k + 1]! - edges[k]!), background: z.color, animationDelay: `${k * 50}ms` }} />
 					))}
 					{ghost !== null && view.ghost && (
 						<>

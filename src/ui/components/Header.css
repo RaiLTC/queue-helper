@@ -12,3 +12,8 @@
 .icon-btn:hover { color: var(--text); background: var(--line); }
 .icon-btn.on { color: var(--ink); background: var(--soft); }
 .dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 2px var(--bg); }
+
+/* motion: icon buttons give under the click; the unread dot pings three times, then sits still */
+.icon-btn { transition: color var(--dur-1), background var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.icon-btn:active { transform: scale(0.9); }
+.dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--a); animation: qh-ping 1.6s var(--ease-out) 600ms 3 both; }

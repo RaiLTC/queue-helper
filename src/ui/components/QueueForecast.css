@@ -26,3 +26,11 @@
 .arrows.cool { text-align: right; padding-right: 2px; color: var(--cold); }
 .bar-cell > :nth-child(2) { padding-left: 2px; }
 .arrows.warm { text-align: left; padding-left: 3px; color: var(--pushing); }
+
+/* motion: the first rows slide in one after another under the card; rows light up under the mouse */
+.rows > .row { animation: qh-rise var(--dur-3) var(--ease-out) both; transition: background var(--dur-1); }
+.rows > .row:nth-child(2) { animation-delay: 160ms; } .rows > .row:nth-child(3) { animation-delay: 190ms; }
+.rows > .row:nth-child(4) { animation-delay: 220ms; } .rows > .row:nth-child(5) { animation-delay: 250ms; }
+.rows > .row:nth-child(n + 6) { animation-delay: 280ms; }
+.rows > .row:nth-child(1) { animation-delay: 130ms; }
+.rows > .row:hover { background: var(--hover); }
