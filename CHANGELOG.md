@@ -2,6 +2,20 @@
 
 All notable changes to Queue Helper. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.10] - 2026-11-29
+
+### Added
+
+- Skill icons: each skill on the XP page has its own icon, in its own colour
+- Map backgrounds: each map's background, blurred and dimmed, behind its row in Queue Forecast (Settings, Appearance)
+- Animations: the window, pages and fresh scans come in card by card; the strain bar, gauge and graph draw in; XP numbers count up and the skill bars fill one after another
+
+### Changed
+
+- New skill colours, easier to tell apart
+- The Jam tab has its own icon
+- Buttons press in when clicked, the open tab's icon pops, the What's new dot pings, and the scan bar shimmers while scanning
+
 ## [0.1.09] - 2026-11-14
 
 ### Added
