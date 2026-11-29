@@ -7,7 +7,7 @@ All notable changes to Queue Helper. The format follows [Keep a Changelog](https
 ### Added
 
 - Skill icons: each skill on the XP page has its own icon, in its own colour
-- Map backgrounds: each map's background, blurred and dimmed, behind its row in Queue Forecast (Settings, Appearance)
+- Map backgrounds: each map's background, blurred, dimmed and glossy, behind its row in Queue Forecast (Settings, Appearance)
 - Animations: the window, pages and fresh scans come in card by card; the strain bar, gauge and graph draw in; XP numbers count up and the skill bars fill one after another
 
 ### Changed
