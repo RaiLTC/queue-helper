@@ -1,9 +1,10 @@
 // The window: header, side menu and the open view. A part that fails shows a short message instead of taking the
 // whole window down.
 
-import { Component, type CSSProperties, type ReactNode } from 'react';
+import { Component, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Settings } from '../settings.js';
 import { TEXT } from '../text.js';
+import { CLOSINGS, type Closing, ClosingFx, FUN_CLOSINGS } from './components/ClosingFx.js';
 import { Gauge } from './components/Gauge.js';
 import { Header } from './components/Header.js';
 import { QueueForecast } from './components/QueueForecast.js';
@@ -11,10 +12,15 @@ import { Rail } from './components/Rail.js';
 import { ScanBar } from './components/ScanBar.js';
 import { StrainBar } from './components/StrainBar.js';
 import { StrainGraph } from './components/StrainGraph.js';
+import { JamPage } from './pages/JamPage.js';
+import { LevelsPage } from './pages/LevelsPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
+import { SuggestPage } from './pages/SuggestPage.js';
 import { WhatsNew, latestVersion, newer } from './pages/WhatsNew.js';
 import { XpPage } from './pages/XpPage.js';
 import { type Store, type View, useStore } from './store.js';
+import { useMotion } from './motion.js';
+import { cueFor, play } from './sound.js';
 import { accentColor, accentVars } from './theme.js';
 
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -56,13 +62,19 @@ export type AppProps = {
 	onScan: () => void,
 	onStop: () => void,
 	onClose: () => void,
+	/** Shows another character (the picker beside the version). */
+	onCharacter: (id: number) => void,
+	/** Suggest: find a better queue. */
+	onSuggest: () => void,
+	/** Jam: the next `count` plays of each Speed Jam / Memory map. */
+	onJam: (count: number) => void,
 	onView: (view: View) => void,
 	onSettings: (patch: Partial<Settings>) => void,
 	/** The version the player had seen before opening What's new, for its New tags. */
 	seenBefore: () => string,
 };
 
-export const App = ({ store, version, onScan, onStop, onClose, onView, onSettings, seenBefore }: AppProps) => {
+export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSuggest, onJam, onView, onSettings, seenBefore }: AppProps) => {
 	const open = useStore(store, (s) => s.open);
 	const view = useStore(store, (s) => s.view);
 	const settings = useStore(store, (s) => s.settings);
@@ -71,24 +83,58 @@ export const App = ({ store, version, onScan, onStop, onClose, onView, onSetting
 	const chatHole = useStore(store, (s) => s.chatHole);
 	const fadeState = useStore(store, (s) => s.fade);
 	const scannedAt = useStore(store, (s) => s.forecast?.scannedAt ?? 0);
+	const near = useStore(store, (s) => s.near);
+	const padPreview = useStore(store, (s) => s.padPreview);
+	const motion = useMotion(store);
+	// closing (with animations on): the window goes the way Settings, Fun, Closing says (Random: any of the Fun ones),
+	// and its pieces are laid over where it was (components/ClosingFx.tsx)
+	const [shown, setShown] = useState(open);
+	const [closing, setClosing] = useState<Closing | null>(null);
+	const [fx, setFx] = useState<{ kind: Closing, rect: { left: number, top: number, width: number, height: number } } | null>(null);
+	const win = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (open) { setShown(true); setClosing(null); setFx(null); return; }
+		if (!motion || !shown) { setShown(false); return; }
+		const pick = settings.closeAnimation;
+		const kind: Closing = pick === 'random' ? FUN_CLOSINGS[Math.floor(Math.random() * FUN_CLOSINGS.length)]! : (pick in CLOSINGS ? pick : 'fade') as Closing;
+		const { ms, fxAt, fxMs } = CLOSINGS[kind];
+		const b = win.current?.getBoundingClientRect();
+		const rect = b ? { left: b.left, top: b.top, width: b.width, height: b.height } : { left: 0, top: 0, width: 0, height: 0 };
+		setClosing(kind);
+		const timers = [setTimeout(() => { setShown(false); setClosing(null); }, ms)];
+		if (fxMs) {
+			timers.push(setTimeout(() => setFx({ kind, rect }), fxAt));
+			timers.push(setTimeout(() => setFx(null), fxAt + fxMs));
+		}
+		return () => timers.forEach(clearTimeout);
+	}, [open, motion]);
 
 	const latest = latestVersion();
 	const unread = !!latest && (!settings.seenVersion || newer(latest, settings.seenVersion));
-	const classes = ['window', settings.fade && fadeState === 'armed' && 'fade', !settings.animations && 'still', passThrough !== null && 'passing'].filter(Boolean).join(' ');
+	// each animation or effect the player turned off gets a class that stops just that (styles.css, StageFx.css)
+	const classes = ['window', settings.fade && fadeState === 'armed' && 'fade', !near && 'away', closing && 'closing', closing && `close-${closing}`, padPreview && 'pad-preview', !settings.animations && 'still', passThrough !== null && 'passing',
+		!settings.animPages && 'no-pages', !settings.animCharts && 'no-charts', !settings.animControls && 'no-controls',
+		!settings.stageParticles && 'no-particles', !settings.stageGlow && 'no-glow', !settings.xpColors && 'no-xp-colors'].filter(Boolean).join(' ');
 	const style = {
 		...accentVars(accentColor(settings, stage)),
 		'--fade-opacity': settings.fadeOpacity / 100,
+		'--fade-pad': `${settings.fadePadding}px`,
 		...(passThrough !== null ? { '--pass-opacity': passThrough } : {}),
 		...(chatHole ? { clipPath: chatHole } : {}),
 	} as CSSProperties;
 
 	const tab = view === 'settings' || view === 'whatsnew' ? null : view;
 	// the mouse is in the window: a held fade may start again once it leaves (one store read per move, no redraw)
+	// a click on any button, switch or tab in the window has its sound (ui/sound.ts), read before the click changes it
+	const sound = (e: { target: EventTarget | null }) => { const cue = cueFor(e.target); if (cue) play(cue, store.get().settings); };
 	const inside = () => { if (store.get().fade === 'hold') store.set({ fade: 'entered' }); };
 	return (
-		<div className={classes} style={style} hidden={!open} role="dialog" aria-label={TEXT.name} onPointerEnter={inside} onPointerMove={inside}
+		<>
+		{fx && <ClosingFx kind={fx.kind} rect={fx.rect} />}
+		{closing === 'blackhole' && <span className="hole-glow" aria-hidden="true" />}
+		<div ref={win} className={classes} style={style} hidden={!shown} role="dialog" aria-label={TEXT.name} onPointerEnter={inside} onPointerMove={inside} onClickCapture={sound}
 			onPointerLeave={() => { if (store.get().fade === 'entered') store.set({ fade: 'armed' }); }}>
-			<Header version={version} view={view} unread={unread} onView={onView} onClose={onClose} />
+			<Header store={store} version={version} view={view} unread={unread} onView={onView} onClose={onClose} onCharacter={onCharacter} />
 			<div className="body">
 				<Rail tab={view} onTab={(t) => onView(t)} />
 				<main className="content">
@@ -101,6 +147,9 @@ export const App = ({ store, version, onScan, onStop, onClose, onView, onSetting
 									<div className="view" key={`${view}:${scannedAt}`}>
 										{tab === 'overview' ? <Overview store={store} />
 											: tab === 'xp' ? <Boundary><XpPage store={store} onSettings={onSettings} /></Boundary>
+												: tab === 'levels' ? <Boundary><LevelsPage store={store} onSettings={onSettings} /></Boundary>
+													: tab === 'jam' ? <Boundary><JamPage store={store} onJam={onJam} /></Boundary>
+													: tab === 'suggest' ? <Boundary><SuggestPage store={store} onSettings={onSettings} onSuggest={onSuggest} /></Boundary>
 												: <div className="card empty">{TEXT.comingSoon}</div>}
 									</div>
 								</>
@@ -108,5 +157,6 @@ export const App = ({ store, version, onScan, onStop, onClose, onView, onSetting
 				</main>
 			</div>
 		</div>
+		</>
 	);
 };

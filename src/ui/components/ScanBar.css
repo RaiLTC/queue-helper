@@ -25,3 +25,14 @@
 .progress i { transition: transform 300ms var(--ease-out); }
 .progress::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent); animation: qh-sheen 1.4s var(--ease-in-out) infinite; }
 .scan-mid > * { animation: qh-fade var(--dur-2) var(--ease-out); }
+
+/* Suggest's steps: a section a step (gaps between), coloured as one bar: the strain colours run across the whole of it,
+   each section showing its own part; a cover hides what's still to do, shrinking from the right */
+.progress.steps { display: grid; gap: 3px; background: none; overflow: visible; }
+.progress.steps::after { display: none; }
+.progress.steps .step {
+	position: relative; height: 4px; border-radius: 2px; overflow: hidden;
+	background-image: linear-gradient(90deg, var(--cold) 0%, var(--warming) 30%, var(--peak) 50%, var(--pushing) 70%, var(--fatigued) 100%);
+}
+.progress.steps .step > i { position: absolute; inset: 0; background: var(--line); transform-origin: right; transition: transform 300ms var(--ease-out); }
+.progress.steps .step.now::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent); animation: qh-sheen 1.4s var(--ease-in-out) infinite; }

@@ -3,6 +3,8 @@
 
 import { useSyncExternalStore } from 'react';
 import type { Forecast } from '../core/scan.js';
+import type { Suggestion } from '../core/suggest.js';
+import type { JamMap } from '../core/jam.js';
 import type { StrainNow } from '../core/strainNow.js';
 import type { Settings } from '../settings.js';
 
@@ -14,8 +16,30 @@ export type ScanState =
 	| { status: 'scanning', done: number, text: string }
 	| { status: 'error', message: string };
 
+/** A character in the picker: from the game's database. */
+export type CharacterInfo = { id: number, name: string, generation: number, inGame: boolean };
+
+/** Suggest: running (which step, how far into it, what it's trying), done (the suggestion), or failed. */
+export type SuggestState =
+	| { status: 'idle' }
+	| { status: 'running', step: number, frac: number, text?: string }
+	| { status: 'done', result: Suggestion, at: number }
+	| { status: 'error', message: string };
+
+/** Jam: running (how far, which map), done (the maps, for the scan it ran on), or failed. */
+export type JamState =
+	| { status: 'idle' }
+	| { status: 'running', done: number, text?: string }
+	| { status: 'done', maps: JamMap[], at: number, count: number }
+	| { status: 'error', message: string };
+
 export type State = {
 	open: boolean,
+	suggest: SuggestState,
+	jam: JamState,
+	/** The characters to pick from (the picker shows with two or more), and the one picked (0: the game's). */
+	characters: CharacterInfo[],
+	characterId: number,
 	view: View,
 	/** The look-ahead for the next scan: starts at the setting, the scan bar's field changes it for this session. */
 	lookAhead: number,
@@ -39,6 +63,10 @@ export type State = {
 	 *  player's, so it holds the window visible ('hold') until the mouse is in the window again ('entered': moving
 	 *  inside counts, for a mouse that never left) and then leaves it ('armed'). */
 	fade: 'hold' | 'entered' | 'armed',
+	/** The mouse is within the fade padding of the window (it stays solid). */
+	near: boolean,
+	/** The padding's field is focused in Settings: the window shows the padding as an outline. */
+	padPreview: boolean,
 };
 
 export const createStore = (initial: State) => {

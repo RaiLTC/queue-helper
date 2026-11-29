@@ -2,19 +2,45 @@
 
 All notable changes to Queue Helper. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.11] - 2026-11-29
+
+### Added
+
+- Levels tab: each skill's progress and time to prestige, with your routes
+- Jam tab: Speed Jam and Memory for your next plays, checked against your plays
+- Suggest tab: builds a better queue for your goals
+- Map breakdown: click a map in Per Map or Queue Forecast
+- Stage effects
+- Sounds
+- Character picker
+- Fade padding
+- Fun closings
+- Number colours
+
+### Changed
+
+- Map backgrounds dimmer, with a matte finish
+- Scans keep going when the window closes
+- Settings: Effects, Sounds, Animations and Fun folders
+- Check against your plays folds
+- System cursor over the window
+
+### Fixed
+
+- LN Specialist now counts on LN maps
+
 ## [0.1.10] - 2026-11-29
 
 ### Added
 
-- Skill icons: each skill on the XP page has its own icon, in its own colour
-- Map backgrounds: each map's background, blurred, dimmed and glossy, behind its row in Queue Forecast (Settings, Appearance)
-- Animations: the window, pages and fresh scans come in card by card; the strain bar, gauge and graph draw in; XP numbers count up and the skill bars fill one after another
+- Skill icons
+- Map backgrounds
+- Animations
 
 ### Changed
 
-- New skill colours, easier to tell apart
-- The Jam tab has its own icon
-- Buttons press in when clicked, the open tab's icon pops, the What's new dot pings, and the scan bar shimmers while scanning
+- New skill colours
+- New Jam tab icon
 
 ## [0.1.09] - 2026-11-14
 

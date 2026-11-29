@@ -1,7 +1,7 @@
 // Ported from Queue Strain (github.com/RaiLTC/queue-strain), oss!idle 1.4.3.0 rules. AGPL-3.0-only.
 // Reading the game: its database, the queue in the dock, and the server (medals, genetics, Tries, mindblock).
 
-import { rememberBackground } from './backgrounds.js';
+import { rememberBackground, rememberCatalogBackground } from './backgrounds.js';
 import { PHYSICAL, cubicBezier, lerp } from './rules/fatigue.js';
 import { DAY_MS, asGenetics, recall } from './rules/genes.js';
 
@@ -128,7 +128,7 @@ export async function mapNames() {
       const walk = (v) => {
         if (!v || typeof v !== 'object') return;
         if (Array.isArray(v)) { v.forEach(walk); return; }
-        if (Array.isArray(v.versions) && v.title) for (const d of v.versions) if (d && d.id) { out[d.id] = `${v.artist ? `${v.artist} - ` : ''}${v.title}${d.version ? ` [${d.version}]` : ''}`; catalogLen[d.id] = num(d.total_length) / 1000; catalogStars[d.id] = num(d.difficulty); catalogInfo[d.id] = { keys: num(d.keys), mode: num(d.mode), objects: num(d.objects), ln: num(d.ln), bpm: num(d.bpm) }; }
+        if (Array.isArray(v.versions) && v.title) for (const d of v.versions) if (d && d.id) { out[d.id] = `${v.artist ? `${v.artist} - ` : ''}${v.title}${d.version ? ` [${d.version}]` : ''}`; catalogLen[d.id] = num(d.total_length) / 1000; catalogStars[d.id] = num(d.difficulty); catalogInfo[d.id] = { keys: num(d.keys), mode: num(d.mode), objects: num(d.objects), ln: num(d.ln), bpm: num(d.bpm), lnTag: Array.isArray(d.tags) && d.tags.includes('ln') }; const bg = d.background || v.background; if (typeof bg === 'string' && bg.startsWith('/')) rememberCatalogBackground(d.id, `${API_URL}${bg}`); }
         for (const k in v) if (k !== 'versions') walk(v[k]);
       };
       walk(await res.json());
@@ -141,8 +141,11 @@ export async function mapNames() {
 const catalogLen = {};
 /** And its star rating. */
 const catalogStars = {};
-/** And its keys, mode, note and long-note counts and BPM. */
+/** And its keys, mode, note and long-note counts, BPM, and whether it's tagged an LN map. */
 const catalogInfo = {};
+/** Whether the server counts a map as an LN map (its `ln` tag, set by hand): LN Specialist's Release XP is on those
+ *  alone. Known once the catalog is loaded (mapNames). */
+export const isLnMap = (id) => !!(catalogInfo[id] && catalogInfo[id].lnTag);
 // ---------------------------------------------------------------------
 // A proven ceiling on a map's XP, without simulating it: the game's own XP formula (shared
 // rulesets/mania/4k/bots/character.ts factorXP, oss-idle v1.4.3.0) with every factor at its largest.

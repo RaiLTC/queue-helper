@@ -1,0 +1,39 @@
+/* Suggest: the goal and coolers, the before and after, the suggested queue, and the maps as ranked. */
+
+.sg-controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.sg-field { display: inline-flex; align-items: center; gap: 8px; }
+.sg-field select { height: 30px; padding: 0 8px; color: var(--text); background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font: inherit; }
+.sg-find { margin-left: auto; }
+/* goals: All XP, or any skills (their XP alone counts) */
+.sg-goals { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+.sg-goals > .muted { margin-right: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; color: var(--muted); background: var(--field); border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--fs-small); transition: color var(--dur-1), background var(--dur-1), border-color var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.chip .icon { width: 14px; height: 14px; }
+.chip:hover:not(:disabled) { color: var(--text); border-color: #4a4b55; }
+.chip[aria-pressed='true'] { color: var(--ink); background: var(--soft); border-color: var(--a); }
+.chip:active:not(:disabled) { transform: scale(0.96); }
+
+.sg-summary { display: flex; align-items: center; gap: 22px; }
+.sg-arrow { color: var(--muted); font-size: 20px; }
+.sg-gain { margin-left: auto; font-size: var(--fs-page); font-weight: 600; }
+
+.sg-list { display: flex; flex-direction: column; margin-top: 6px; }
+.sg-row { display: grid; grid-template-columns: minmax(0, 1fr) 60px 40px 90px; gap: 14px; align-items: center; min-height: 46px; padding: 0 10px 0 8px; border-top: 0.5px solid var(--line); animation: qh-rise var(--dur-3) var(--ease-out) both; }
+.sg-row.has-bg, .sg-row.has-bg + .sg-row { border-top-color: transparent; }
+.sg-rep { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.sg-change { text-align: right; font-size: var(--fs-small); color: #5dcaa5; }
+.sg-role { font-size: 10.5px; text-align: center; padding: 0 6px; border-radius: 999px; line-height: 16px; justify-self: start; }
+.sg-role.heater { color: var(--pushing); background: rgb(240 136 62 / 14%); }
+.sg-role.cooler { color: var(--cold); background: rgb(79 156 245 / 14%); }
+.sg-role.steady { color: var(--muted); background: var(--line); }
+.sg-dropped { padding: 8px 2px 0; }
+.sg-save { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sg-save .field input { width: 160px; text-align: left; }
+
+.sg-rank { display: grid; grid-template-columns: minmax(0, 1fr) 60px 90px 100px; gap: 12px; align-items: center; min-height: 34px; border-top: 0.5px solid var(--line); }
+.sg-rank > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.sg-from { display: inline-block; min-width: 46px; margin-right: 8px; font-size: 10.5px; color: var(--muted); }
+.sg-from.library { color: var(--a); }
+
+/* the strain with the suggested queue: the Overview's gauge (or bar) and graph */
+.sg-strain.bar { display: flex; flex-direction: column; gap: var(--gap); }

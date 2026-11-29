@@ -4,11 +4,26 @@
 
 import { TEXT } from '../../text.js';
 import { durText, pctText } from '../format.js';
+import { useCountUp } from '../motion.js';
 import type { StrainView } from '../strainView.js';
 import { endLine, headline } from '../summary.js';
 import { stageName, zoneOf } from '../zones.js';
 
-export const StrainSummary = ({ view }: { view: StrainView }) => {
+/** While the graph is hovered: where you are at that moment. The time, % and minutes glide as the mouse moves. */
+const HoverLines = ({ t, bar, minutes, animate }: { t: number, bar: number, minutes: number, animate: boolean }) => {
+	const tShown = useCountUp(t, animate, 160, false);
+	const barShown = useCountUp(bar, animate, 160, false);
+	const minShown = useCountUp(minutes, animate, 160, false);
+	return (
+		<div className="summary">
+			<div className="summary-line">{TEXT.overview.hoverLine(durText(Math.round(tShown / 60) * 60))}<span style={{ color: zoneOf(bar).color }}>{pctText(barShown)}</span></div>
+			<div className="muted">{TEXT.overview.hoverSub(stageName(bar), Math.round(minShown))}</div>
+		</div>
+	);
+};
+
+/** `animate`: the numbers glide as the hovered time moves. */
+export const StrainSummary = ({ view, animate = false }: { view: StrainView, animate?: boolean }) => {
 	const { forecast, ghost, hoverT } = view;
 	let first, second;
 	if (!forecast || !ghost) {
@@ -18,8 +33,7 @@ export const StrainSummary = ({ view }: { view: StrainView }) => {
 		first = headline(forecast);
 		second = endLine(forecast);
 	} else {
-		first = <>{TEXT.overview.hoverLine(durText(hoverT))}<span style={{ color: zoneOf(ghost.sample.bar).color }}>{pctText(ghost.sample.bar)}</span></>;
-		second = TEXT.overview.hoverSub(stageName(ghost.sample.bar), Math.round(ghost.sample.minutes));
+		return <HoverLines t={hoverT} bar={ghost.sample.bar} minutes={ghost.sample.minutes} animate={animate} />;
 	}
 	return (
 		<div className="summary">

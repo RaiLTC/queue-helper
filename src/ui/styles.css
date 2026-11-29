@@ -82,8 +82,10 @@
 .window[hidden] { display: none; }
 .window::-webkit-scrollbar { width: 8px; }
 .window::-webkit-scrollbar-thumb { background: #3a3b45; border-radius: 4px; border: 2px solid var(--bg); }
-/* fades while the mouse is away: CSS only, no script */
-.window.fade:not(:hover) { opacity: var(--fade-opacity); }
+/* fades while the mouse is away, past the fade padding (window/behaviours.ts) */
+.window.fade.away { opacity: var(--fade-opacity); }
+/* the padding shown while its field is focused in Settings */
+.window.pad-preview { outline: 2px dashed var(--a); outline-offset: var(--fade-pad); }
 /* a game menu under the window: clicks go through it */
 .window.passing { pointer-events: none; opacity: var(--pass-opacity); }
 .window.still, .window.still * { transition: none !important; animation: none !important; }
@@ -92,6 +94,10 @@
 }
 
 button, input { font: inherit; color: inherit; }
+/* the system cursor over the window (the game hides it with cursor: none, which would inherit in here) */
+.window { cursor: default; }
+input, select { cursor: text; }
+select { cursor: pointer; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.4; }
 :focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
@@ -142,3 +148,58 @@ button:disabled { cursor: default; opacity: 0.4; }
 /* pages (Settings, What's new) */
 .page { display: flex; flex-direction: column; gap: 6px; }
 .page-title { font-size: var(--fs-page); font-weight: 500; margin: 4px 2px 0; }
+
+/* a map's background behind a row (ui/background.ts): baked small and blurred (core/backgrounds.js), then dimmed hard
+   here so it only tints the row and the text reads on any image. Darkest on the right, where the numbers are. It
+   fades in once it's ready */
+.has-bg { position: relative; isolation: isolate; border-top-color: transparent; }
+.has-bg + * { border-top-color: transparent; }
+.has-bg::before {
+	content: ''; position: absolute; inset: 1px 0; z-index: -1; border-radius: 6px;
+	background:
+		linear-gradient(90deg, rgb(23 24 29 / 74%) 0%, rgb(23 24 29 / 82%) 45%, rgb(23 24 29 / 90%) 100%),
+		var(--bg) center / cover no-repeat;
+	animation: qh-fade 450ms var(--ease-out) both;
+}
+.has-bg .muted { color: #a9aab3; }
+
+/* a matte, frosted-glass finish over it: an even haze with a fine grain and a soft edge, no shine. Under the mouse the
+   haze lightens a little, like any other row */
+.has-bg::after {
+	content: ''; position: absolute; inset: 1px 0; z-index: -1; border-radius: 6px; pointer-events: none;
+	background:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+		rgb(255 255 255 / 3%);
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+	transition: background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+	animation: qh-fade 450ms var(--ease-out) both;
+}
+.has-bg:hover::after { background-color: rgb(255 255 255 / 7%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%); }
+
+/* the animations the player turned off, one group at a time (Settings, Appearance, Animations) */
+.window.no-pages, .window.no-pages .view > *, .window.no-pages .overview-top > *, .window.no-pages .xp-stats > .stat,
+.window.no-pages .rows > .row, .window.no-pages .map-list > .map-row, .window.no-pages .folder-body { animation: none !important; }
+.window.no-charts .bar-seg, .window.no-charts .bar-needle, .window.no-charts .ghost-time, .window.no-charts .bar-label > *,
+.window.no-charts .zone, .window.no-charts .needle, .window.no-charts .ghost-label, .window.no-charts .gauge-center > *,
+.window.no-charts .band, .window.no-charts .penalty-line, .window.no-charts .band-label, .window.no-charts .strain,
+.window.no-charts .xp-bar i, .window.no-charts .skill-icon, .window.no-charts .map-strip { animation: none !important; }
+.window.no-controls .rail-icon, .window.no-controls .rail-icon .icon, .window.no-controls .icon-btn, .window.no-controls .btn,
+.window.no-controls .btn-outline, .window.no-controls .segmented button, .window.no-controls .stepper button,
+.window.no-controls .dot::after, .window.no-controls .cursor-dot { animation: none !important; transform: none !important; }
+.window.no-controls .dot::after { display: none; }
+
+/* XP numbers by tier (components/Xp.tsx): grey under 1K, green, blue, purple, gold, orange, and fire from 10M */
+.window:not(.no-xp-colors) .xp-t0 { color: var(--muted); }
+.window:not(.no-xp-colors) .xp-t1 { color: #5dcaa5; }
+.window:not(.no-xp-colors) .xp-t2 { color: #60a5fa; }
+.window:not(.no-xp-colors) .xp-t3 { color: #c084fc; }
+.window:not(.no-xp-colors) .xp-t4 { color: #e8c147; }
+.window:not(.no-xp-colors) .xp-t5 { color: #f0883e; }
+/* fire: a flame gradient running through the digits, glowing */
+.window:not(.no-xp-colors) .xp-t6 {
+	color: transparent; -webkit-background-clip: text; background-clip: text;
+	background-image: linear-gradient(100deg, #ff3d00 0%, #ffb300 25%, #ff6d00 50%, #ffe082 70%, #ff3d00 100%);
+	background-size: 200% 100%; filter: drop-shadow(0 0 4px rgb(255 100 0 / 55%));
+	animation: xp-fire 1.4s linear infinite;
+}
+@keyframes xp-fire { from { background-position: 0% 50%; } to { background-position: -200% 50%; } }

@@ -3,7 +3,7 @@
 // The queue's beatmaps are the game's own objects, and each can find its background itself (getBackgroundUri: the
 // desktop app's maps folder, the browser's beatmap storage, or the server for a map not downloaded). Reading the
 // queue remembers that lookup per map; the first time a map's row asks, its background is loaded once, scaled down
-// to a thumbnail with the blur baked in (decoded off the main thread by createImageBitmap), and kept for the
+// to a thumbnail with the blur baked in, and kept for the
 // session. A full 1080p image never reaches the window, and the blur costs nothing on screen.
 
 /** How wide a baked background is: a row is about 600px wide, and blurred this hard it needs little detail. */
@@ -19,6 +19,12 @@ const baked = new Map();
 /** @type {string[]} */
 const made = [];
 
+/** @type {Map<number, string>} */
+const catalogUrls = new Map();
+/** Remembers where the game's server keeps a map's background (its catalog lists it): for a map with no beatmap
+ *  object to ask, like the new ones Suggest brings in. */
+export const rememberCatalogBackground = (beatmapId, url) => { if (url) catalogUrls.set(beatmapId, url); };
+
 /** Remembers how to find a map's background (the game's getBackgroundUri, bound to its beatmap). */
 export const rememberBackground = (beatmapId, find) => {
 	if (typeof find === 'function' && !sources.has(beatmapId)) sources.set(beatmapId, find);
@@ -30,11 +36,24 @@ const waiting = [];
 const slot = () => (running < AT_ONCE ? (running++, Promise.resolve()) : new Promise((go) => waiting.push(() => { running++; go(); })));
 const free = () => { running--; waiting.shift()?.(); };
 
-const bake = async (url) => {
+/** The image at `url`, decoded. A stored file (a blob: or data: URL) loads like any picture, with no network request
+ *  (pages that allow images often refuse fetches); a server's goes through fetch, as the game loads it. */
+const decode = async (url) => {
+	if (/^(blob|data):/.test(url)) {
+		const img = new Image();
+		img.decoding = 'async';
+		img.src = url;
+		await img.decode();
+		return createImageBitmap(img, { resizeWidth: WIDTH, resizeQuality: 'medium' });
+	}
 	const res = await fetch(url);
 	if (!res.ok) return null;
-	const blob = await res.blob();
-	const bitmap = await createImageBitmap(blob, { resizeWidth: WIDTH, resizeQuality: 'medium' });
+	return createImageBitmap(await res.blob(), { resizeWidth: WIDTH, resizeQuality: 'medium' });
+};
+
+const bake = async (url) => {
+	const bitmap = await decode(url);
+	if (!bitmap) return null;
 	const { width: w, height: h } = bitmap;
 	const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
 	const g = canvas.getContext('2d');
@@ -57,13 +76,15 @@ export const backgroundOf = (beatmapId) => {
 	let p = baked.get(beatmapId);
 	if (p) return p;
 	const find = sources.get(beatmapId);
-	if (!find) return Promise.resolve(null);
+	const fromCatalog = catalogUrls.get(beatmapId);
+	if (!find && !fromCatalog) return Promise.resolve(null);
 	p = (async () => {
 		await slot();
 		let url;
 		try {
-			url = await find();
-			return url ? await bake(url) : null;
+			if (find) { url = await find(); return url ? await bake(url) : null; }
+			// from the server: its small cover first (as the game's own cards use), else the full background
+			return (await bake(`${fromCatalog}.cover.jpg`).catch(() => null)) ?? await bake(fromCatalog);
 		} catch {
 			return null;
 		} finally {

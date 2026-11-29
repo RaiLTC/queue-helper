@@ -13,13 +13,21 @@ export const useMotion = (store: Store): boolean => {
 	return on && !reduced();
 };
 
+/** Whether numbers count up: animations on, and Counting numbers too. */
+export const useCounting = (store: Store): boolean => {
+	const on = useStore(store, (s) => s.settings.animNumbers);
+	return useMotion(store) && on;
+};
+
 /** Ease-out (quartic): fast at first, settling into place. */
 const easeOut = (t: number) => 1 - (1 - t) ** 4;
 
-/** A number that counts from its last value (0 the first time) to `target` over `ms`, one update a frame. */
-export const useCountUp = (target: number, animate: boolean, ms = 700): number => {
-	const [shown, setShown] = useState(animate ? 0 : target);
-	const from = useRef(animate ? 0 : target);
+/** A number that counts from its last value to `target` over `ms`, one update a frame. The first time it counts up
+ *  from 0, or with `fromStart` false starts right at its value (a number that only glides when it changes). */
+export const useCountUp = (target: number, animate: boolean, ms = 700, fromStart = true): number => {
+	const first = animate && fromStart ? 0 : target;
+	const [shown, setShown] = useState(first);
+	const from = useRef(first);
 	useEffect(() => {
 		if (!animate || !Number.isFinite(target)) { from.current = target; setShown(target); return; }
 		const start = performance.now(), a = from.current;
@@ -35,4 +43,16 @@ export const useCountUp = (target: number, animate: boolean, ms = 700): number =
 		return () => cancelAnimationFrame(frame);
 	}, [target, animate, ms]);
 	return shown;
+};
+
+
+/** `value`, kept a moment (`ms`) after it turns null: what's folding away stays drawn while it folds. */
+export const useLinger = <T,>(value: T | null, ms = 450): T | null => {
+	const [kept, setKept] = useState<T | null>(value);
+	useEffect(() => {
+		if (value !== null) { setKept(value); return; }
+		const id = setTimeout(() => setKept(null), ms);
+		return () => clearTimeout(id);
+	}, [value, ms]);
+	return value ?? kept;
 };

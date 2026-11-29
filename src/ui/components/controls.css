@@ -39,3 +39,7 @@
 .switch:active::after { width: 17px; }
 .switch[aria-checked='true']:active::after { transform: translateX(13px); }
 .switch::after { transition: transform var(--dur-2) var(--ease-pop), width var(--dur-1) var(--ease-out), background var(--dur-2); }
+
+/* a number typed in, with its unit: narrower than the scan bar's field */
+.number-field { height: 30px; }
+.number-field input { width: 4ch; }

@@ -7,6 +7,9 @@ import { type Store, useStore } from '../store.js';
 import { useStrainView } from '../strainView.js';
 import { layoutOf } from '../summary.js';
 import { ZONES, stageName, zoneOf } from '../zones.js';
+import { useCounting } from '../motion.js';
+import { Glide } from './Glide.js';
+import { StageFx } from './StageFx.js';
 import { StrainSummary } from './StrainSummary.js';
 
 /** How close to an end a section's middle can be before its label lines up with that end instead. */
@@ -18,6 +21,8 @@ const pct = (at: number) => `${at * 100}%`;
 export const StrainBar = ({ store }: { store: Store }) => {
 	const view = useStrainView(store);
 	const mode = useStore(store, (s) => s.settings.proportions);
+	const fx = useStore(store, (s) => s.settings.stageEffects);
+	const animate = useCounting(store);
 	if (!view) return null;
 
 	const { edges, now, ghost } = layoutOf(view.knots, view.minutes, mode, view.ghost?.sample ?? null);
@@ -27,7 +32,8 @@ export const StrainBar = ({ store }: { store: Store }) => {
 	const side = middle <= EDGE ? 'start' : middle >= 1 - EDGE ? 'end' : 'middle';
 
 	return (
-		<div className="card strain-bar">
+		<div className="card strain-bar fx-host">
+			{fx && <StageFx stage={current.id} />}
 			<div>
 				<div className="bar-top">
 					<div className={`bar-label ${side}`} style={side === 'middle' ? { left: pct(middle) } : undefined}>
@@ -45,13 +51,13 @@ export const StrainBar = ({ store }: { store: Store }) => {
 							<span className="bar-needle ghost" style={{ left: pct(ghost) }} />
 							{/* the forecast needle's time, centred under it; near an end of the bar it sits beside the needle
 							    instead, towards the middle (as Queue Strain's bar did) */}
-							<span className={`ghost-time${ghost < TIME_EDGE ? ' after' : ghost > 1 - TIME_EDGE ? ' before' : ''}`} style={{ left: pct(ghost) }}>{durShort(view.ghost.t)}</span>
+							<span className={`ghost-time${ghost < TIME_EDGE ? ' after' : ghost > 1 - TIME_EDGE ? ' before' : ''}`} style={{ left: pct(ghost) }}><Glide value={view.ghost.t} format={durShort} animate={animate} /></span>
 						</>
 					)}
 					<span className="bar-needle" style={{ left: pct(now) }} />
 				</div>
 			</div>
-			<div className="bar-summary"><StrainSummary view={view} /></div>
+			<div className="bar-summary"><StrainSummary view={view} animate={animate} /></div>
 		</div>
 	);
 };

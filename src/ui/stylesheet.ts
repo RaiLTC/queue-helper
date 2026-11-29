@@ -3,6 +3,7 @@
 // stylesheet in its shadow root.
 
 import base from './styles.css';
+import closing from './closing.css';
 import controls from './components/controls.css';
 import gauge from './components/Gauge.css';
 import header from './components/Header.css';
@@ -13,12 +14,16 @@ import scanBar from './components/ScanBar.css';
 import strainBar from './components/StrainBar.css';
 import strainGraph from './components/StrainGraph.css';
 import strainSummary from './components/StrainSummary.css';
+import jamPage from './pages/JamPage.css';
+import levelsPage from './pages/LevelsPage.css';
 import settingsPage from './pages/SettingsPage.css';
+import suggestPage from './pages/SuggestPage.css';
+import stageFx from './components/StageFx.css';
 import whatsNew from './pages/WhatsNew.css';
 import xpPage from './pages/XpPage.css';
 
 export const STYLESHEET = [
 	base, icon, header, rail, scanBar,
-	gauge, strainSummary, strainBar, strainGraph, queueForecast,
-	controls, settingsPage, whatsNew, xpPage,
+	gauge, strainSummary, strainBar, strainGraph, queueForecast, stageFx,
+	controls, settingsPage, whatsNew, xpPage, levelsPage, suggestPage, jamPage, closing,
 ].join('\n');

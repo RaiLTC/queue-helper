@@ -18,3 +18,9 @@
 .needle.ghost { animation-delay: 380ms; }
 .ghost-label { animation: qh-fade var(--dur-3) var(--ease-out) 700ms both; }
 .gauge-center > * { animation: qh-rise var(--dur-3) var(--ease-out) 200ms both; }
+
+/* the forecast needle glides to the graph's hovered time, round the dial (it's turned, not redrawn), and its time
+   follows; quick and linear, like the bar's */
+.needle.ghost { transition: transform 90ms linear; animation-fill-mode: backwards; }
+.ghost-label { transform-box: view-box; transition: transform 90ms linear; }
+.window.no-charts .needle.ghost, .window.no-charts .ghost-label { transition: none; }

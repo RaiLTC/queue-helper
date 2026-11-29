@@ -1,0 +1,96 @@
+/* The closings (Settings, Fun): the window's part (transform, opacity, or a straight cut from the top) and the pieces
+   left where it was (components/ClosingFx.tsx). The window holds still inside while it goes. */
+
+.window.closing { pointer-events: none; transition: none; will-change: transform, opacity; }
+.window.closing * { animation-play-state: paused !important; }
+
+/* Fade (the default): a quick fade and shrink */
+.window.close-fade { opacity: 0 !important; transform: translate(-50%, -49%) scale(0.97); transition: opacity 160ms var(--ease-in-out), transform 160ms var(--ease-in-out); }
+
+/* Black hole: shrinks fast while it's big, spins hard once it's small; a purple glow behind */
+.window.close-blackhole { animation: qh-blackhole 480ms linear forwards; }
+@keyframes qh-blackhole {
+	0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+	30% { transform: translate(-50%, -50%) scale(0.5) rotate(25deg); opacity: 1; }
+	70% { transform: translate(-50%, -50%) scale(0.18) rotate(200deg); opacity: 0.9; }
+	100% { transform: translate(-50%, -50%) scale(0) rotate(420deg); opacity: 0.2; }
+}
+.hole-glow {
+	position: fixed; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; pointer-events: none;
+	background: radial-gradient(circle, rgb(140 90 255 / 45%), rgb(140 90 255 / 15%) 40%, transparent 70%);
+	will-change: transform, opacity; animation: qh-hole-glow 480ms cubic-bezier(0.55, 0, 0.9, 0.35) forwards;
+}
+@keyframes qh-hole-glow { 0% { transform: scale(1.6); opacity: 0; } 50% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.2); opacity: 0.6; } }
+
+/* Explosion: a swell and a flash, then gone */
+.window.close-explode { animation: cl-explode 220ms ease-out forwards; }
+@keyframes cl-explode { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 45% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.1); opacity: 0; } }
+/* Burn and Paper: cut away from the top down */
+.window.close-burn { animation: cl-cut 750ms cubic-bezier(0.4, 0, 0.8, 1) forwards; }
+.window.close-paper { animation: cl-cut 700ms linear forwards; }
+@keyframes cl-cut { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+/* Freeze: holds still while the frost spreads, then shatters (gone at once) */
+.window.close-freeze { animation: cl-freeze 640ms linear forwards; }
+@keyframes cl-freeze { 0%, 64% { opacity: 1; transform: translate(-50%, -50%); } 66%, 100% { opacity: 0; transform: translate(-50%, -50%); } }
+/* Wind: blown off to the right, twisting */
+.window.close-wind { animation: cl-wind 650ms cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+@keyframes cl-wind {
+	0% { transform: translate(-50%, -50%) rotate(0) skewX(0) scale(1); opacity: 1; }
+	25% { transform: translate(calc(-50% - 20px), -50%) rotate(-2deg) skewX(4deg) scale(0.98); opacity: 1; }
+	100% { transform: translate(calc(-50% + 80vw), calc(-50% - 12vh)) rotate(22deg) skewX(-14deg) scale(0.7); opacity: 0; }
+}
+/* Melt: slumps down to its bottom edge */
+.window.close-melt { transform-origin: 50% 100%; animation: cl-melt 760ms cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
+@keyframes cl-melt {
+	0% { transform: translate(-50%, -50%) scale(1, 1); opacity: 1; }
+	60% { transform: translate(-50%, -38%) scale(1.04, 0.55); opacity: 1; }
+	100% { transform: translate(-50%, -20%) scale(1.08, 0.05); opacity: 0; }
+}
+/* Pop: swells with a wobble, then bursts */
+.window.close-pop { animation: cl-pop 470ms ease-in forwards; }
+@keyframes cl-pop {
+	0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+	35% { transform: translate(-50%, -50%) scale(1.07, 1.04); }
+	55% { transform: translate(-50%, -50%) scale(1.05, 1.08); }
+	92% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+	94%, 100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+}
+
+/* ---- the pieces ---- */
+.closing-fx { position: fixed; z-index: 2; pointer-events: none; }
+.closing-fx > i { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+
+/* a piece starting at (--x, --y), flying by (--dx, --dy) as it turns (--rot) and fades */
+@keyframes cf-fly {
+	from { transform: translate(var(--x), var(--y)) rotate(0deg); opacity: 1; }
+	70% { opacity: 1; }
+	to { transform: translate(calc(var(--x) + var(--dx)), calc(var(--y) + var(--dy))) rotate(var(--rot)); opacity: 0; }
+}
+
+.cf-flash { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 90%), rgb(180 140 255 / 50%) 35%, transparent 70%); animation: cf-flash 420ms var(--ease-out) forwards; }
+.cf-flash.big { width: 260px; height: 260px; margin: -130px 0 0 -130px; background: radial-gradient(circle, rgb(255 255 255 / 95%), rgb(255 170 60 / 60%) 30%, rgb(255 80 0 / 20%) 55%, transparent 70%); }
+@keyframes cf-flash { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+.cf-spark { left: 50% !important; top: 50% !important; width: var(--w); height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgb(255 220 150), #fff); box-shadow: 0 0 6px rgb(255 255 255 / 80%); transform-origin: left center; animation: cf-spark 700ms var(--ease-out) forwards; }
+@keyframes cf-spark { from { transform: rotate(var(--a)) translateX(0) scaleX(0.4); opacity: 1; } 70% { opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scaleX(1); opacity: 0; } }
+
+.cf-debris { width: var(--s); height: calc(var(--s) * 0.7); border-radius: 3px; background: var(--card); border: 1px solid var(--line-strong); animation: cf-fly 900ms cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) both; }
+.cf-ember { width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle, #fff3c4, #ff8a00 50%, rgb(255 60 0 / 0%) 70%); animation: cf-fly 900ms cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) both; }
+.cf-ember.small { animation-duration: 700ms; }
+
+.cf-burn-edge { position: absolute; left: -2%; right: -2%; top: 0; height: 14px; margin-top: -7px; border-radius: 50%; background: radial-gradient(ellipse at center, #fff6d0, #ffae00 35%, rgb(255 60 0 / 60%) 60%, transparent 75%); filter: blur(1px); animation: cf-burn 750ms cubic-bezier(0.4, 0, 0.8, 1) forwards; }
+@keyframes cf-burn { from { transform: translateY(0); opacity: 1; } 95% { opacity: 1; } to { transform: translateY(var(--h)); opacity: 0; } }
+
+.cf-strip { left: 0; width: 100%; height: var(--sh); background: var(--card); border-top: 1px solid var(--line-strong); box-shadow: 0 4px 10px rgb(0 0 0 / 30%); --x: 0px; animation: cf-fly 1000ms cubic-bezier(0.3, 0.3, 0.6, 1) var(--delay) both; }
+
+.cf-frost { position: absolute; inset: 0; border-radius: 12px; background: linear-gradient(135deg, rgb(200 230 255 / 35%), rgb(160 210 255 / 18%)); box-shadow: inset 0 0 40px rgb(200 230 255 / 60%), 0 0 0 1px rgb(220 240 255 / 70%); animation: cf-frost 640ms linear forwards; }
+@keyframes cf-frost { 0% { opacity: 0; } 60% { opacity: 1; } 64% { opacity: 1; } 66%, 100% { opacity: 0; } }
+/* the shards are there only from the break on (forwards, not both: hidden while they wait) */
+.cf-ice { opacity: 0; width: var(--s); height: var(--s); clip-path: var(--clip); background: linear-gradient(135deg, rgb(235 248 255 / 85%), rgb(150 200 240 / 55%)); animation: cf-fly 900ms cubic-bezier(0.3, 0.4, 0.6, 1) 420ms forwards; }
+
+.cf-bit { width: var(--s); height: calc(var(--s) * 0.6); border-radius: 2px; background: var(--card); border: 1px solid var(--line-strong); animation: cf-fly 800ms cubic-bezier(0.5, 0, 0.9, 0.6) var(--delay) both; }
+
+.cf-drip { width: var(--s); height: var(--dl); border-radius: 0 0 999px 999px; background: linear-gradient(var(--card), #2a2b33); transform-origin: top; animation: cf-drip 800ms cubic-bezier(0.5, 0, 0.8, 0.5) var(--delay) both; }
+@keyframes cf-drip { from { transform: translate(var(--x), var(--y)) scaleY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), calc(var(--y) + 120px)) scaleY(1); opacity: 0; } }
+
+.cf-confetti { width: 8px; height: 12px; border-radius: 2px; background: var(--c); animation: cf-fly 850ms cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) both; }

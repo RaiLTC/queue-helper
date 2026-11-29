@@ -24,3 +24,26 @@
 .toast { display: inline-flex; align-items: center; gap: 16px; align-self: center; margin-top: 4px; padding: 8px 8px 8px 14px; background: var(--line); border-radius: var(--radius-sm); }
 .toast-action { padding: 4px 8px; color: var(--ink); font-weight: 500; background: none; border: 0; border-radius: 6px; }
 .toast-action:hover { background: var(--soft); }
+
+/* a folder: its header opens it (the chevron turns) and has its own switch; its options sit indented under it */
+.folder { border-top: 0.5px solid var(--line); }
+.list > .folder:first-child { border-top: 0; }
+.folder-head { border-top: 0; }
+.folder-toggle { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0; margin: -4px 0; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; }
+.folder-toggle .setting-label { display: flex; flex-direction: column; }
+.folder-toggle:hover .folder-chevron { color: var(--text); }
+.folder-chevron { display: inline-flex; flex: none; color: var(--muted); transition: transform var(--dur-2) var(--ease-out), color var(--dur-1); }
+.folder-chevron .icon { width: 16px; height: 16px; }
+.folder.open .folder-chevron { transform: rotate(90deg); }
+.folder-body { padding-left: 24px; animation: qh-rise var(--dur-2) var(--ease-out); }
+.folder-body > .setting { border-top: 0.5px solid var(--line); }
+.folder-body.off > .setting { opacity: 0.45; }
+.folder-body.off > .setting > :not(.setting-label) { pointer-events: none; }
+.setting.deeper { padding-left: 32px; }
+
+/* a choice of many (Closing): chips that wrap */
+.chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 420px; }
+.chips .chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; color: var(--muted); background: var(--field); border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--fs-small); transition: color var(--dur-1), background var(--dur-1), border-color var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.chips .chip:hover { color: var(--text); border-color: #4a4b55; }
+.chips .chip[aria-checked='true'] { color: var(--ink); background: var(--soft); border-color: var(--a); }
+.chips .chip:active { transform: scale(0.96); }

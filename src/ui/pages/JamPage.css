@@ -1,0 +1,31 @@
+/* Jam: the maps as tabs, the next plays (chart and table), the check against your plays. */
+
+.jam-head { display: flex; align-items: center; gap: 14px; }
+.jam-tabs { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; padding-bottom: 2px; }
+.jam-tab { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 200px; padding: 6px 10px; color: var(--text); text-align: left; background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: var(--fs-small); line-height: 1.3; transition: border-color var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.jam-tab:hover { border-color: #4a4b55; }
+.jam-tab:active { transform: scale(0.97); }
+.jam-tab.on { border-color: var(--a); box-shadow: inset 0 0 0 1px var(--a); }
+.jam-tab.has-bg::before, .jam-tab.has-bg::after { border-radius: inherit; inset: 0; }
+.jam-count { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+
+.jam-map { animation: qh-rise var(--dur-3) var(--ease-out) both; }
+.jam-chart { display: block; width: 100%; height: auto; margin-top: 8px; }
+.jam-chart .grid { stroke: var(--line); stroke-width: 0.6; }
+.jam-chart .axis { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+.jam-now { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.jam-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-dasharray: 1; animation: qh-draw 900ms var(--ease-in-out) 150ms both; }
+.jam-real { fill: currentColor; }
+.jam-sim { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: 0.6; }
+.jam-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 8px; }
+.jam-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot-real, .dot-sim { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot-sim { background: none; border: 1.2px solid var(--muted); }
+
+.jam-row { display: grid; grid-template-columns: 50px repeat(5, minmax(0, 1fr)); gap: 12px; align-items: center; min-height: 30px; border-top: 0.5px solid var(--line); font-variant-numeric: tabular-nums; }
+.jam-row > :not(:first-child) { text-align: right; }
+.jam-th { min-height: 0; padding: 4px 0; border-top: 0; color: var(--muted); font-size: 11px; }
+.jam-row.peak { background: rgb(93 202 165 / 8%); border-radius: 4px; }
+.jam-map .jam-row:not(.jam-th) { animation: qh-rise var(--dur-3) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 25ms); }
+.window.no-pages .jam-map, .window.no-pages .jam-map .jam-row { animation: none !important; }
+.window.no-charts .jam-line { animation: none !important; }
