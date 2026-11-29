@@ -1,4 +1,4 @@
-// Suggest: a goal and the coolers to use, then Find (its steps run on the scan bar). The result: your queue's XP over
+// Suggest: a goal and the coolers to use, then Suggest (its steps run on the scan bar). The result: your queue's XP over
 // the look-ahead against the suggested one's, the suggested queue (what's new, what's repeated more or less, what's
 // dropped), saved as a playlist in one click, and the maps as they were ranked.
 

@@ -216,8 +216,8 @@ export const TEXT = {
 
 	suggest: {
 		title: 'Suggest',
-		find: 'Find',
-		again: 'Find again',
+		find: 'Suggest',
+		again: 'Suggest again',
 		goal: 'Goal',
 		allXp: 'Total XP',
 		mode: 'Suggest',
@@ -229,7 +229,7 @@ export const TEXT = {
 		xpOnTheWay: 'XP on the way',
 		coolers: 'Cooldown',
 		coolersOptions: { xp: 'Max XP', max: 'Max Cooldown' },
-		start: 'Pick a goal, then Find',
+		start: 'Pick a goal, then Suggest',
 		steps: ['Read', 'Score now', 'Rank maps', 'Coolers', 'Build', 'Repeats', 'Order', 'Check exact'],
 		stepOf: (n: number, of: number, name: string) => `Step ${n} of ${of} · ${name}`,
 		inLookAhead: (h: number) => `In ${h} h`,
