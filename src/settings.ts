@@ -23,6 +23,8 @@ export type Settings = {
 	accent: AccentId,
 	customAccent: string,
 	animations: boolean,
+	/** Each map's background, blurred and dimmed, behind its row in Queue Forecast. */
+	mapBackgrounds: boolean,
 	fade: boolean,
 	/** How visible the window stays while faded, in %. */
 	fadeOpacity: number,
@@ -46,6 +48,7 @@ export const DEFAULTS: Settings = {
 	accent: 'peak',
 	customAccent: '#4fd1c5',
 	animations: true,
+	mapBackgrounds: true,
 	fade: true,
 	fadeOpacity: 20,
 	clickOutside: 'close',

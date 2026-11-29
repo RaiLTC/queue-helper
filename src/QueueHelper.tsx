@@ -10,6 +10,7 @@ import { readStrainNow } from './core/strainNow.js';
 import type { Mode } from './core/modes/index.js';
 import { LIMITS, type Settings, settingsStore } from './settings.js';
 import { TEXT } from './text.js';
+import { releaseBackgrounds } from './core/backgrounds.js';
 import { App } from './ui/App.js';
 import { latestVersion } from './ui/pages/WhatsNew.js';
 import { type View, createStore } from './ui/store.js';
@@ -66,6 +67,7 @@ export class QueueHelper extends ReactAddon {
 	protected override async onUnmount(): Promise<void> {
 		this.scanning?.abort();
 		this.detach?.();
+		releaseBackgrounds();
 		await super.onUnmount();
 	}
 

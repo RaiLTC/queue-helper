@@ -1,6 +1,7 @@
 // Ported from Queue Strain (github.com/RaiLTC/queue-strain), oss!idle 1.4.3.0 rules. AGPL-3.0-only.
 // Reading the game: its database, the queue in the dock, and the server (medals, genetics, Tries, mindblock).
 
+import { rememberBackground } from './backgrounds.js';
 import { PHYSICAL, cubicBezier, lerp } from './rules/fatigue.js';
 import { DAY_MS, asGenetics, recall } from './rules/genes.js';
 
@@ -462,6 +463,8 @@ export function readQueueFrom(el) {
           label: q.label || '',
           entries: q.entries.filter(e => e && e.beatmap && e.beatmap.metadata).map((e) => {
             const meta = e.beatmap.metadata;
+            // the game's own lookup for the map's background, for the Queue Forecast (see backgrounds.js)
+            if (typeof e.beatmap.getBackgroundUri === 'function') rememberBackground(num(meta.id), () => e.beatmap.getBackgroundUri());
             const set = e.beatmap.set && e.beatmap.set.metadata ? e.beatmap.set.metadata : {};
             return {
               beatmapId: num(meta.id),

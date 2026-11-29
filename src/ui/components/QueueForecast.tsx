@@ -1,14 +1,34 @@
 // The plays ahead, one row each (repeats and loops included): the map's number in the queue, its song over its
 // difficulty, its XP, how much of it strains you, and the bar after it with the game's arrows (‹ cools on the
-// left, › warms on the right).
+// left, › warms on the right). Behind each row, its map's background, blurred and dimmed (Map backgrounds setting).
 
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { backgroundOf } from '../../core/backgrounds.js';
 import { TEXT } from '../../text.js';
 import { durText, lengthText, mapParts, pctText, xpText } from '../format.js';
 import { type Store, useStore } from '../store.js';
 import { zoneOf } from '../zones.js';
 
+/** A map's blurred background, once it's baked (null until then, or when it has none). */
+const useBackground = (beatmapId: number | undefined, on: boolean): string | null => {
+	const [url, setUrl] = useState<string | null>(null);
+	useEffect(() => {
+		if (!on || !beatmapId) { setUrl(null); return; }
+		let live = true;
+		void backgroundOf(beatmapId).then((u: string | null) => { if (live) setUrl(u); });
+		return () => { live = false; };
+	}, [beatmapId, on]);
+	return url;
+};
+
+const Row = ({ children, beatmapId, backgrounds }: { children: ReactNode, beatmapId?: number, backgrounds: boolean }) => {
+	const bg = useBackground(beatmapId, backgrounds);
+	return <div className={bg ? 'row has-bg' : 'row'} style={bg ? { '--bg': `url("${bg}")` } as CSSProperties : undefined}>{children}</div>;
+};
+
 export const QueueForecast = ({ store }: { store: Store }) => {
 	const f = useStore(store, (s) => s.forecast);
+	const backgrounds = useStore(store, (s) => s.settings.mapBackgrounds);
 	if (!f) return null;
 	const shown = f.plays.slice(0, Math.min(200, Math.max(20, f.loop.plays * 2 + 5)));
 	const cols = TEXT.overview.cols;
@@ -27,7 +47,7 @@ export const QueueForecast = ({ store }: { store: Store }) => {
 					const warm = p.trend > 0, cool = p.trend < 0;
 					const { title, difficulty } = mapParts(p.title);
 					return (
-						<div className="row" key={i}>
+						<Row key={i} beatmapId={p.beatmapId} backgrounds={backgrounds}>
 							<span className="muted">{p.entry + 1}</span>
 							<span className="map-cell" title={p.title}>
 								<span className="ellipsis">{title}{p.passed ? '' : <span className="error"> · {TEXT.overview.failed}</span>}</span>
@@ -40,7 +60,7 @@ export const QueueForecast = ({ store }: { store: Store }) => {
 								<span style={{ color: zoneOf(p.bar).color }}>{pctText(p.bar)}</span>
 								<span className="arrows warm">{warm ? '›'.repeat(p.trend) : ''}</span>
 							</span>
-						</div>
+						</Row>
 					);
 				})}
 			</div>

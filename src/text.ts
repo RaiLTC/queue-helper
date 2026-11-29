@@ -88,6 +88,8 @@ export const TEXT = {
 		customColour: 'Custom colour',
 		animations: 'Animations',
 		animationsHelp: 'Also off when your system asks for reduced motion',
+		mapBackgrounds: 'Map backgrounds',
+		mapBackgroundsHelp: 'Each map’s background, blurred and dimmed, behind its row in Queue Forecast',
 		window: 'Window',
 		fade: 'Fade when the mouse is away',
 		opacity: 'Opacity',

@@ -14,7 +14,7 @@ export class ScanError extends Error {}
 /**
  * @typedef {{ done: number, text: 'reading' | 'simulating' | 'waiting', waitSec?: number }} ScanProgress
  * @typedef {{ t: number, bar: number, minutes: number }} Sample
- * @typedef {{ start: number, entry: number, title: string, xp: number, strained: number, lengthMin: number, bar: number, trend: number, passed: boolean }} Play
+ * @typedef {{ start: number, entry: number, beatmapId: number, title: string, xp: number, strained: number, lengthMin: number, bar: number, trend: number, passed: boolean }} Play
  * @typedef {{ id: string, total: number, sim: number, same: number, real: number, checked: boolean }} SkillXp
  * @typedef {{ span: number, skills: SkillXp[], perLoop: number, medals: number | null, genetics: { min: number, max: number } | null, mapsPlayed: number, mapsTotal: number }} XpSummary
  * @typedef {{ xp: XpSummary, hours: number, now: Sample & { stage: string }, samples: Sample[], plays: Play[], loop: { plays: number, sec: number }, scannedAt: number, queueKey: string[], knots: number[] }} Forecast
@@ -86,6 +86,7 @@ export async function runScan({ api, hours, runs, quick = false, signal, onProgr
 			start: p.start,
 			// the map's place in the queue (0-based)
 			entry: p.entry,
+			beatmapId: queue.entries[p.entry].beatmapId,
 			title: queue.entries[p.entry].title,
 			xp: xpOf(p),
 			strained: p.strained,

@@ -61,6 +61,7 @@ export const SettingsPage = ({ store, onChange }: { store: Store, onChange: (pat
 						</label>
 					</Row>
 				)}
+				<Row label={T.mapBackgrounds} description={T.mapBackgroundsHelp}><Switch label={T.mapBackgrounds} on={s.mapBackgrounds} onChange={(v) => onChange({ mapBackgrounds: v })} /></Row>
 				<Row label={T.animations} description={T.animationsHelp}><Switch label={T.animations} on={s.animations} onChange={(v) => onChange({ animations: v })} /></Row>
 			</div>
 
