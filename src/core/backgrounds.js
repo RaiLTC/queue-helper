@@ -7,8 +7,8 @@
 // session. A full 1080p image never reaches the window, and the blur costs nothing on screen.
 
 /** How wide a baked background is: a row is about 600px wide, and blurred this hard it needs little detail. */
-const WIDTH = 320;
-const BLUR = 6;
+const WIDTH = 480;
+const BLUR = 2.5;
 /** Backgrounds baked at once, so a long queue doesn't load every image together. */
 const AT_ONCE = 2;
 
