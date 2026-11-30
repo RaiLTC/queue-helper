@@ -2,8 +2,6 @@
 
 An [oss!idle](https://oss.idle.rhythmgamers.net) add-on that forecasts what the queue you're playing does to your strain and XP. The successor of [Queue Strain](https://github.com/RaiLTC/queue-strain).
 
-This is the **beta** repository: new versions are tested here first.
-
 Press **Alt+Shift+F** in game, then **Scan**.
 
 ## What it sends where

@@ -145,7 +145,7 @@ export const TEXT = {
 		notice: 'Queue Helper is in beta. Found something off? Message Rai in game or on the oss!idle Discord.',
 		new: 'New',
 		full: 'Full changelog on GitHub',
-		fullUrl: 'https://github.com/RaiLTC/queue-helper-beta/blob/main/CHANGELOG.md',
+		fullUrl: 'https://github.com/RaiLTC/queue-helper/blob/main/CHANGELOG.md',
 	},
 
 	xp: {
