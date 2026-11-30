@@ -1,0 +1,87 @@
+/* The stage's weather behind the gauge or the bar (StageFx.tsx). It fills the card under its content and clips to
+   its corners. Each particle is a layer as big as the card, its dot drawn at the top (::before), so moving the layer
+   by 100% carries the dot the card's whole height, with transform only. */
+
+.fx-host { position: relative; isolation: isolate; }
+.fx-host > :not(.stage-fx) { position: relative; z-index: 1; }
+.stage-fx { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; animation: qh-fade 900ms var(--ease-out) both; }
+.stage-fx > i { position: absolute; inset: 0; }
+.stage-fx > i::before { content: ''; position: absolute; left: var(--x); top: 0; }
+
+/* Cold: frost in from the corners, and snow drifting down, swaying a little */
+.fx-cold {
+	background:
+		radial-gradient(120% 90% at 0 0, rgb(190 222 255 / 26%), transparent 40%),
+		radial-gradient(120% 90% at 100% 0, rgb(190 222 255 / 20%), transparent 36%),
+		radial-gradient(120% 90% at 0 100%, rgb(190 222 255 / 16%), transparent 34%),
+		radial-gradient(120% 90% at 100% 100%, rgb(190 222 255 / 22%), transparent 38%);
+	box-shadow: inset 0 0 0 1px rgb(200 228 255 / 16%), inset 0 0 34px rgb(170 210 255 / 22%);
+}
+.fx-cold > i { animation: fx-fall var(--dur) linear var(--delay) infinite; }
+.fx-cold > i::before {
+	top: -8px; width: calc(5px * var(--size)); height: calc(5px * var(--size)); border-radius: 50%;
+	background: rgb(235 245 255 / 85%); box-shadow: 0 0 6px rgb(200 230 255 / 70%);
+}
+/* every third flake a little star instead of a dot */
+.fx-cold > i:nth-child(3n)::before {
+	width: calc(9px * var(--size)); height: calc(9px * var(--size)); border-radius: 0; background: none; box-shadow: none;
+	clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+	background-color: rgb(235 245 255 / 80%);
+}
+@keyframes fx-fall {
+	from { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+	10% { opacity: 1; }
+	50% { transform: translate(var(--sway), 50%) rotate(90deg); }
+	90% { opacity: 0.9; }
+	to { transform: translate(0, calc(100% + 8px)) rotate(180deg); opacity: 0; }
+}
+
+/* Warming up: warmth breathing up from the bottom, a few motes rising slowly */
+.fx-warming { background: radial-gradient(90% 70% at 50% 120%, rgb(95 195 192 / 18%), transparent 70%); }
+.fx-warming::after { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 115%, rgb(232 193 71 / 14%), transparent 70%); animation: fx-breathe 4.5s var(--ease-in-out) infinite alternate; }
+.fx-warming > i { animation: fx-rise calc(var(--dur) * 1.3) linear var(--delay) infinite; }
+.fx-warming > i::before { top: auto; bottom: -6px; width: calc(4px * var(--size)); height: calc(4px * var(--size)); border-radius: 50%; background: rgb(160 230 220 / 60%); filter: blur(0.5px); }
+
+/* Peak: a golden glow, and sparkles twinkling here and there */
+.fx-peak { background: radial-gradient(80% 70% at 50% 50%, rgb(232 193 71 / 12%), transparent 70%); }
+.fx-peak::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 30px rgb(232 193 71 / 16%); animation: fx-breathe 3.5s var(--ease-in-out) infinite alternate; }
+.fx-peak > i::before {
+	top: var(--y); width: calc(8px * var(--size)); height: calc(8px * var(--size)); background: rgb(255 230 150 / 90%);
+	clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+	animation: fx-twinkle calc(var(--dur) * 0.35) var(--ease-in-out) var(--delay) infinite;
+}
+
+/* Pushing: heat flickering at the bottom, embers rising and fading */
+.fx-pushing { background: radial-gradient(100% 70% at 50% 125%, rgb(240 136 62 / 22%), transparent 70%); }
+.fx-pushing::after { content: ''; position: absolute; inset: 0; background: radial-gradient(80% 50% at 50% 115%, rgb(255 90 40 / 16%), transparent 70%); animation: fx-flicker 1.8s steps(6, jump-none) infinite; }
+.fx-pushing > i { animation: fx-rise calc(var(--dur) * 0.6) var(--ease-out) var(--delay) infinite; }
+.fx-pushing > i::before { top: auto; bottom: -6px; width: calc(3px * var(--size)); height: calc(3px * var(--size)); border-radius: 50%; background: rgb(255 170 90); box-shadow: 0 0 6px rgb(255 120 40 / 90%); }
+
+/* Fatigued: a heavy purple haze, drifting slowly across */
+.fx-fatigued { background: linear-gradient(180deg, rgb(192 132 252 / 6%), rgb(192 132 252 / 14%)); }
+.fx-fatigued::before, .fx-fatigued::after {
+	content: ''; position: absolute; width: 70%; height: 140%; top: -20%; border-radius: 50%;
+	background: radial-gradient(closest-side, rgb(192 132 252 / 18%), transparent);
+	animation: fx-drift 16s var(--ease-in-out) infinite alternate;
+}
+.fx-fatigued::before { left: -20%; }
+.fx-fatigued::after { right: -20%; animation-duration: 21s; animation-direction: alternate-reverse; }
+
+@keyframes fx-rise {
+	from { transform: translate(0, 0); opacity: 0; }
+	15% { opacity: 1; }
+	to { transform: translate(var(--sway), -100%); opacity: 0; }
+}
+@keyframes fx-breathe { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes fx-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes fx-flicker { 0% { opacity: 0.7; } 30% { opacity: 1; } 55% { opacity: 0.6; } 80% { opacity: 0.95; } 100% { opacity: 0.75; } }
+@keyframes fx-drift { from { transform: translateX(-10%) scale(1); } to { transform: translateX(25%) scale(1.15); } }
+
+/* off: with Animations off or reduced motion only the still glow stays (the particles would just sit there) */
+.window.still .stage-fx > i, .window.still .stage-fx::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .stage-fx > i, .stage-fx::after { display: none; } }
+
+/* the parts the player turned off (Settings, Appearance, Effects) */
+.window.no-particles .stage-fx > i { display: none; }
+.window.no-glow .stage-fx { background: none; box-shadow: none; }
+.window.no-glow .stage-fx::before, .window.no-glow .stage-fx::after { display: none; }

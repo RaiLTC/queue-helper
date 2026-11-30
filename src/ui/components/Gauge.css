@@ -1,0 +1,26 @@
+/* The gauge (Strain display: Gauge). */
+
+.gauge-card { text-align: center; }
+.gauge { position: relative; width: 224px; height: 172px; margin: 12px auto 0; }
+.gauge svg { width: 100%; height: 100%; overflow: visible; }
+.zone { fill: none; stroke-width: 12; opacity: 0.3; }
+.zone.on { opacity: 1; }
+.needle { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+/* butt caps: round ones would join the dashes into a solid bar */
+.needle.ghost { stroke-width: 2.5; stroke-dasharray: 3 2; stroke-linecap: butt; opacity: 0.6; }
+.ghost-label { fill: #b9bac2; font-size: 12px; text-anchor: middle; }
+.gauge-center { position: absolute; left: 0; right: 0; top: 66px; }
+
+/* motion: the arcs draw round one after another, then the needle swings over from the start of the gauge */
+.zone { stroke-dasharray: 1; animation: qh-draw var(--dur-4) var(--ease-out) both; }
+@keyframes qh-swing { from { transform: rotate(var(--from)); opacity: 0; } 20% { opacity: 1; } }
+.needle { transform-box: view-box; transform-origin: 85px 72px; animation: qh-swing 800ms var(--ease-pop) 250ms both; }
+.needle.ghost { animation-delay: 380ms; }
+.ghost-label { animation: qh-fade var(--dur-3) var(--ease-out) 700ms both; }
+.gauge-center > * { animation: qh-rise var(--dur-3) var(--ease-out) 200ms both; }
+
+/* the forecast needle glides to the graph's hovered time, round the dial (it's turned, not redrawn), and its time
+   follows; quick and linear, like the bar's */
+.needle.ghost { transition: transform 90ms linear; animation-fill-mode: backwards; }
+.ghost-label { transform-box: view-box; transition: transform 90ms linear; }
+.window.no-charts .needle.ghost, .window.no-charts .ghost-label { transition: none; }

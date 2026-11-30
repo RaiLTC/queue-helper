@@ -1,0 +1,51 @@
+/* Queue Forecast: the plays ahead. */
+
+.queue { --row: 46px; }
+
+/* every row is the same height and the list shows exactly five, so the last one is never cut in half */
+.rows { max-height: calc(var(--row) * 5); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.rows::-webkit-scrollbar { width: 6px; }
+.rows::-webkit-scrollbar-thumb { background: #3a3b45; border-radius: 3px; }
+.row {
+	display: grid; grid-template-columns: 14px minmax(0, 1fr) 48px 112px 80px; gap: 24px; align-items: center;
+	height: var(--row); padding: 0 10px 0 0; border-top: 0.5px solid var(--line);
+	content-visibility: auto; contain-intrinsic-size: auto var(--row);
+}
+/* the header has no scrollbar under it: 6px more on the right keeps its columns over the rows' */
+.row-head { height: auto; color: var(--muted); font-size: 11px; border-top: 0; padding: 6px 16px 6px 0; }
+/* the song over its difficulty, like a name over its role */
+/* the queue number sits at the card's left edge, in line with the title; the map follows 20px from that edge
+   (a narrower gap than between the other columns), leaving room on the right for more columns later */
+.row > :nth-child(2) { margin-left: -18px; }
+.map-cell { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+/* XP, Strain / length and Bar are left-aligned with each header over its values' first character, in columns just
+   wide enough for their widest value, so the three sit evenly spaced. In Bar, the cooling arrows have their own
+   slot left of the %, and the header sits over the % */
+.bar-cell { display: grid; grid-template-columns: 22px 38px 1fr; align-items: center; }
+.bar-head { padding-left: 24px; }
+.arrows.cool { text-align: right; padding-right: 2px; color: var(--cold); }
+.bar-cell > :nth-child(2) { padding-left: 2px; }
+.arrows.warm { text-align: left; padding-left: 3px; color: var(--pushing); }
+
+/* motion: the first rows slide in one after another under the card; rows light up under the mouse */
+.rows .row { animation: qh-rise var(--dur-3) var(--ease-out) both; transition: background var(--dur-1); }
+.rows > .map-item:nth-child(2) .row { animation-delay: 160ms; } .rows > .map-item:nth-child(3) .row { animation-delay: 190ms; }
+.rows > .map-item:nth-child(4) .row { animation-delay: 220ms; } .rows > .map-item:nth-child(5) .row { animation-delay: 250ms; }
+.rows > .map-item:nth-child(n + 6) .row { animation-delay: 280ms; }
+.rows > .map-item:nth-child(1) .row { animation-delay: 130ms; }
+.rows .row:hover { background: var(--hover); }
+
+/* a row with a background reaches 8px into the card's padding, its content staying put, so the queue number has
+   room inside the picture (the list makes room for that, as it clips sideways) */
+.rows { margin-left: -8px; padding-left: 8px; }
+.row.has-bg, .row.has-bg + .row { border-top-color: transparent; }
+/* every row reaches 8px into the card's padding (its content staying put), so a background has room round the number */
+.rows > .map-item { margin-left: -8px; }
+.rows .row { padding-left: 8px; }
+
+/* a row picked: the others fold away (MapDetail's fold styles, XpPage.css), and the list shows its breakdown in full */
+.rows.one { max-height: none; overflow: visible; }
+.rows .row { cursor: pointer; }
+.rows .row.picked { background: var(--hover); }
+.rows .row:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+.queue .map-back { margin-top: 8px; }

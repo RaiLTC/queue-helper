@@ -1,0 +1,49 @@
+/* The Settings page: groups, rows, accent swatches, the Undo message. */
+
+.group { font-size: var(--fs-small); font-weight: 500; color: var(--muted); margin: 8px 2px 2px; }
+.list { padding: 4px 14px; }
+.setting { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 8px 0; border-top: 0.5px solid var(--line); }
+.list > .setting:first-child { border-top: 0; }
+.setting.sub { padding-left: 16px; min-height: 40px; }
+.setting.sub .setting-label { color: var(--muted); }
+.setting.disabled > :not(.setting-label) { opacity: 0.4; pointer-events: none; }
+.setting-label { flex: 1; min-width: 0; }
+.setting-label .muted { margin-top: 2px; }
+
+.swatches { display: flex; gap: 2px; flex: none; }
+.swatches button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 50px; padding: 6px 4px; color: var(--muted); background: none; border: 0; border-radius: var(--radius-sm); font-size: 11px; white-space: nowrap; }
+.swatches button:hover { color: var(--text); background: var(--hover); }
+.swatch { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
+.swatch-stage { background: conic-gradient(var(--cold), var(--warming), var(--peak), var(--pushing), var(--fatigued), var(--cold)); }
+.swatches button[aria-checked='true'] { color: var(--text); }
+.swatches button[aria-checked='true'] .swatch { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
+.colour { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 30px; padding: 0 10px 0 4px; background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; color: var(--muted); font-size: var(--fs-small); }
+.colour:hover { border-color: #4a4b55; }
+.colour input { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+.toast { display: inline-flex; align-items: center; gap: 16px; align-self: center; margin-top: 4px; padding: 8px 8px 8px 14px; background: var(--line); border-radius: var(--radius-sm); }
+.toast-action { padding: 4px 8px; color: var(--ink); font-weight: 500; background: none; border: 0; border-radius: 6px; }
+.toast-action:hover { background: var(--soft); }
+
+/* a folder: its header opens it (the chevron turns) and has its own switch; its options sit indented under it */
+.folder { border-top: 0.5px solid var(--line); }
+.list > .folder:first-child { border-top: 0; }
+.folder-head { border-top: 0; }
+.folder-toggle { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0; margin: -4px 0; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; }
+.folder-toggle .setting-label { display: flex; flex-direction: column; }
+.folder-toggle:hover .folder-chevron { color: var(--text); }
+.folder-chevron { display: inline-flex; flex: none; color: var(--muted); transition: transform var(--dur-2) var(--ease-out), color var(--dur-1); }
+.folder-chevron .icon { width: 16px; height: 16px; }
+.folder.open .folder-chevron { transform: rotate(90deg); }
+.folder-body { padding-left: 24px; animation: qh-rise var(--dur-2) var(--ease-out); }
+.folder-body > .setting { border-top: 0.5px solid var(--line); }
+.folder-body.off > .setting { opacity: 0.45; }
+.folder-body.off > .setting > :not(.setting-label) { pointer-events: none; }
+.setting.deeper { padding-left: 32px; }
+
+/* a choice of many (Closing): chips that wrap */
+.chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 420px; }
+.chips .chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; color: var(--muted); background: var(--field); border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--fs-small); transition: color var(--dur-1), background var(--dur-1), border-color var(--dur-1), transform var(--dur-1) var(--ease-out); }
+.chips .chip:hover { color: var(--text); border-color: #4a4b55; }
+.chips .chip[aria-checked='true'] { color: var(--ink); background: var(--soft); border-color: var(--a); }
+.chips .chip:active { transform: scale(0.96); }

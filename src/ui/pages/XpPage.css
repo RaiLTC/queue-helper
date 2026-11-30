@@ -1,0 +1,104 @@
+/* The XP page. */
+
+.xp-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap); }
+.stat-value { margin-top: 2px; font-size: 22px; font-weight: 500; white-space: nowrap; }
+
+/* the breakdown switch on the left, the rate on the right */
+.xp-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; }
+
+.xp-row { display: grid; align-items: center; gap: 16px; min-height: 38px; border-top: 0.5px solid var(--line); }
+.xp-head { min-height: 0; padding: 6px 0; border-top: 0; color: var(--muted); font-size: 11px; }
+.xp-skill { grid-template-columns: 120px minmax(0, 1fr) 70px 70px 48px; }
+.xp-check { grid-template-columns: 120px repeat(3, minmax(0, 1fr)) 64px; }
+.xp-row > :nth-child(n + 3), .xp-check > :nth-child(2) { text-align: right; }
+.xp-bar { display: block; height: 8px; overflow: hidden; background: var(--line); border-radius: 4px; }
+.xp-bar i { display: block; height: 100%; border-radius: 4px; transform-origin: left; }
+
+.good { color: #5dcaa5; }
+.warn { color: var(--pushing); }
+
+/* a skill: its icon in its colour, then its name */
+.skill-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.skill-icon { display: inline-flex; flex: none; }
+.skill-icon .icon { width: 16px; height: 16px; }
+
+/* motion: the stats come in one after another; each skill's bar fills from the left a beat after the one above it,
+   its icon popping as it starts */
+.xp-stats > .stat { animation: qh-rise var(--dur-3) var(--ease-out) both; }
+.xp-stats > .stat:nth-child(2) { animation-delay: 40ms; } .xp-stats > .stat:nth-child(3) { animation-delay: 80ms; }
+.xp-stats > .stat:nth-child(4) { animation-delay: 120ms; } .xp-stats > .stat:nth-child(5) { animation-delay: 160ms; }
+.stat-value { font-variant-numeric: tabular-nums; }
+.xp-skill .xp-bar i { animation: qh-grow-x var(--dur-4) var(--ease-out) both; animation-delay: calc(150ms + var(--i, 0) * 35ms); }
+.xp-skill .skill-icon { animation: qh-pop var(--dur-3) var(--ease-pop) both; animation-delay: calc(150ms + var(--i, 0) * 35ms); }
+.xp-row:not(.xp-head) { transition: background var(--dur-1); }
+
+/* per map: one row each, best XP a minute first, its background behind it like Queue Forecast */
+.maps { --map-cols: minmax(0, 1fr) 64px 44px 64px 64px 44px 58px; }
+.map-row {
+	position: relative; display: grid; grid-template-columns: var(--map-cols); gap: 14px; align-items: center;
+	min-height: 52px; padding: 0 10px 0 0; border-top: 0.5px solid var(--line);
+}
+.map-row > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.map-head { min-height: 0; padding: 6px 10px 6px 0; border-top: 0; color: var(--muted); font-size: 11px; }
+/* the list reaches 8px into the card's padding, so a row's background has room around its text */
+.map-list { margin-left: -8px; }
+.map-list .map-row { padding-left: 8px; animation: qh-rise var(--dur-3) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 35ms); transition: background var(--dur-1); }
+.map-list .map-row:hover { background: var(--hover); }
+.map-row.has-bg, .map-row.has-bg + .map-row { border-top-color: transparent; }
+.map-row.has-bg:hover { background: none; }
+.map-sub { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.map-skills { display: flex; justify-content: flex-end; gap: 6px; }
+.map-skills .icon { width: 16px; height: 16px; }
+.tag { flex: none; padding: 0 6px; border-radius: 999px; font-size: 10.5px; line-height: 16px; }
+.tag.dead { color: var(--danger); background: rgb(226 75 74 / 14%); }
+.has-bg .tag.dead { background: rgb(226 75 74 / 28%); color: #ff8f8e; }
+/* the map's XP by skill, a thin strip in the skill colours along the bottom of the row */
+.map-strip {
+	position: absolute; left: 8px; right: 10px; bottom: 5px; height: 3px; display: flex; gap: 1px;
+	border-radius: 2px; overflow: hidden; opacity: 0.85; text-align: left;
+	transform-origin: left; animation: qh-grow-x var(--dur-4) var(--ease-out) both; animation-delay: calc(220ms + var(--i, 0) * 35ms);
+}
+.map-strip i { display: block; min-width: 2px; }
+
+/* Check against your plays: folded to its header (the result in one line), opening to the table */
+.check-head { width: 100%; padding: 0; color: inherit; text-align: left; background: none; border: 0; font: inherit; }
+.check-head .card-title { display: inline-flex; align-items: center; gap: 6px; }
+.check-chevron { display: inline-flex; color: var(--muted); transition: transform var(--dur-2) var(--ease-out); }
+.check-chevron .icon { width: 16px; height: 16px; }
+.check.open .check-chevron { transform: rotate(90deg); }
+.check-head:hover .check-chevron { color: var(--text); }
+/* the table slides open and shut: its height goes between 0 and its own with the grid row */
+.check-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms var(--ease-out); }
+.check.open .check-fold { grid-template-rows: 1fr; }
+.check-body { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 200ms var(--ease-out); }
+/* the gap above the table is inside what folds away, so nothing is left when it's shut */
+.check-body::before { content: ''; display: block; height: 6px; }
+.check.open .check-body { opacity: 1; }
+
+/* Per map: each skill icon on a small dark pill, so it reads on any map background */
+.map-skills .skill-icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px; border-radius: 6px; background: rgb(23 24 29 / 78%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%); }
+
+/* Per Map: a map picked folds the others away (their rows shrink to nothing) and opens its breakdown under it */
+.map-item { display: flex; flex-direction: column; }
+.map-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 420ms var(--ease-in-out), opacity 320ms var(--ease-out); }
+/* coming back, the rows fade in one after another; folding away, all at once */
+.map-item:not(.off) > .map-fold:not(.detail) { transition-delay: 0ms, calc(var(--i, 0) * 30ms); }
+.map-fold > div { min-height: 0; overflow: hidden; }
+.map-item.off > .map-fold:not(.detail) { grid-template-rows: 0fr; opacity: 0; }
+.map-fold.detail { grid-template-rows: 0fr; opacity: 0; }
+.map-item.on > .map-fold.detail { grid-template-rows: 1fr; opacity: 1; }
+.map-list .map-row { cursor: pointer; }
+.map-row.picked { background: var(--hover); }
+.map-row:focus-visible { outline: 2px solid var(--a); outline-offset: -2px; }
+.map-back { align-self: flex-start; margin: 10px 0 0; }
+.map-detail { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 28px; padding: 12px 8px 14px; }
+.map-skill-list { display: flex; flex-direction: column; min-width: 0; }
+.map-skill { display: grid; grid-template-columns: 130px minmax(0, 1fr) 64px 64px 40px; gap: 12px; align-items: center; min-height: 30px; border-top: 0.5px solid var(--line); }
+.map-skill > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.map-skill .xp-bar i { animation: qh-grow-x var(--dur-4) var(--ease-out) both; animation-delay: calc(150ms + var(--i, 0) * 35ms); }
+.window.no-charts .map-skill .xp-bar i { animation: none !important; }
+
+/* Per Map shows 8 maps at once, the rest a scroll away (as Queue Forecast shows 5) */
+.map-list:not(.one) { max-height: calc(52px * 8); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.map-list::-webkit-scrollbar { width: 6px; }
+.map-list::-webkit-scrollbar-thumb { background: #3a3b45; border-radius: 3px; }
