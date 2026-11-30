@@ -9,6 +9,13 @@ const PATHS = {
 	bulb: ['M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7', 'M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3', 'M9.7 17l4.6 0'],
 	close: ['M18 6l-12 12', 'M6 6l12 12'],
 	chevron: ['M9 6l6 6l-6 6'],
+	// Suggest's change list: a map swapped for another, moved, or new
+	swap: ['M7 10h14l-4 -4', 'M17 14h-14l4 4'],
+	moved: ['M3 9l4 -4l4 4m-4 -4v14', 'M21 15l-4 4l-4 -4m4 4v-14'],
+	plus: ['M12 5l0 14', 'M5 12l14 0'],
+	// a map's repeats, and "times" for a multiplier (the game's font draws the × sign cut in half)
+	repeat: ['M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3', 'M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3'],
+	times: ['M17 7l-10 10', 'M7 7l10 10'],
 	// the Jam tab (Speed Jam and Memory): Speed Jam's dial
 	jam: ['M3.5 17a9 9 0 1 1 17 0', 'M12 17l5 -5', 'M12 17m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M4 20.5h16'],
 
@@ -33,6 +40,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 export const isIcon = (name: string): name is IconName => name in PATHS;
+
+/** A multiplier's "×", drawn: inline with the text, its size. */
+export const Times = () => <Icon name="times" className="times" />;
 
 export const Icon = ({ name, className }: { name: IconName, className?: string }) => (
 	<svg className={className ? `icon ${className}` : 'icon'} viewBox="0 0 24 24" aria-hidden="true">

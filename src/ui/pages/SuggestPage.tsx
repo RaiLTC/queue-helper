@@ -5,7 +5,8 @@
 import { useMemo, useState } from 'react';
 import { writePlaylist } from '../../core/game.js';
 import { SKILLS } from '../../core/game.js';
-import type { Entry, Ranked } from '../../core/suggest.js';
+import { type Change, changesOf } from '../../core/changes.js';
+import { CURRENT, type Entry, type Ranked } from '../../core/suggest.js';
 import { type Settings, subOf } from '../../settings.js';
 import { TEXT } from '../../text.js';
 import { backdrop, useBackground } from '../background.js';
@@ -15,23 +16,69 @@ import { Gauge } from '../components/Gauge.js';
 import { StrainBar } from '../components/StrainBar.js';
 import { StrainGraph } from '../components/StrainGraph.js';
 import { Xp } from '../components/Xp.js';
-import { durShort, mapParts } from '../format.js';
+import { durShort, mapParts, xpText } from '../format.js';
 import { SkillIcon, nameOf } from '../skills.js';
 import { type Store, createStore, useStore } from '../store.js';
 
 const T = TEXT.suggest;
 const keyOf = (e: Entry) => `${e.beatmapId}@${e.lockedRate ?? ''}`;
 
-/** A row of the suggested queue: its map's background, song over difficulty, what it does to strain, its repeats and
- *  what changed. */
-const QueueRow = ({ store, e, role, change }: { store: Store, e: Entry, role?: string, change?: string }) => {
+/** The XP breakdown: each skill's XP over the look-ahead in your queue and the suggested one, and the difference; the
+ *  goal's skills bright, the others dimmed; then the total. */
+const Breakdown = ({ base, best, counted }: { base: Record<string, number>, best: Record<string, number>, counted: string[] }) => {
+	const skills = SKILLS.filter((sk: string) => (base[sk] ?? 0) > 0 || (best[sk] ?? 0) > 0).sort((a: string, b: string) => (best[b] ?? 0) - (best[a] ?? 0));
+	const sum = (x: Record<string, number>) => SKILLS.reduce((t: number, sk: string) => t + (x[sk] ?? 0), 0);
+	const diff = (a: number, b: number) => {
+		const d = b - a;
+		return <span className={d > 0.5 ? 'good' : d < -0.5 ? 'warn' : 'muted'}>{d >= 0 ? '+' : '−'}{xpText(Math.abs(d))}{a > 0 ? ` (${d >= 0 ? '+' : '−'}${Math.round((Math.abs(d) / a) * 100)}%)` : ''}</span>;
+	};
+	return (
+		<div className="sg-bd">
+			<div className="sg-bd-row head muted"><span>{T.breakdownSkill}</span><span>{T.yours}</span><span>{T.suggested}</span><span>{T.breakdownDiff}</span></div>
+			{skills.map((sk: string) => (
+				<div key={sk} className={!counted.length || counted.includes(sk) ? 'sg-bd-row' : 'sg-bd-row off'}>
+					<span className="sg-bd-skill"><SkillIcon id={sk} />{nameOf(sk)}</span>
+					<span><Xp value={base[sk] ?? 0} /></span>
+					<span><Xp value={best[sk] ?? 0} /></span>
+					{diff(base[sk] ?? 0, best[sk] ?? 0)}
+				</div>
+			))}
+			<div className="sg-bd-row total"><span>{T.total}</span><span><Xp value={sum(base)} /></span><span><Xp value={sum(best)} /></span>{diff(sum(base), sum(best))}</div>
+		</div>
+	);
+};
+
+/** Under a side of the summary: its XP an hour, its maps and its plays a loop. */
+const QueueFacts = ({ q, hours }: { q: { score: number, entries: Entry[] }, hours: number }) => {
+	const plays = q.entries.reduce((t, e) => t + Math.max(1, e.repeat), 0);
+	return <div className="muted sg-facts"><Xp value={q.score / Math.max(1e-9, hours)} />{T.perHour} · {T.maps(q.entries.length)} · {T.plays(plays)}</div>;
+};
+
+/** A map in the change list: its background, song over difficulty. */
+const MapCell = ({ store, e, wide }: { store: Store, e: Entry, wide?: boolean }) => {
 	const { title, difficulty } = mapParts(e.title);
 	return (
-		<div {...backdrop(useBackground(store, e.beatmapId), 'sg-row')}>
-			<span className="map-cell"><span className="ellipsis" title={e.title}>{title}</span>{difficulty && <span className="ellipsis muted">{difficulty}</span>}</span>
-			<span className={`sg-role ${role ?? ''}`}>{role ? T.roles[role] : ''}</span>
-			<span className="sg-rep">×{e.repeat}</span>
-			<span className="sg-change">{change}</span>
+		<span {...backdrop(useBackground(store, e.beatmapId), wide ? 'sg-map wide' : 'sg-map')}>
+			<span className="ellipsis" title={e.title}>{title}</span>{difficulty && <span className="ellipsis muted">{difficulty}</span>}
+		</span>
+	);
+};
+
+/** One row of the change list: your queue's place, the map (and what took its place), its repeats and the change. */
+const ChangeRow = ({ store, c, place }: { store: Store, c: Change, place: number }) => {
+	const was = c.from?.repeat, now = c.to?.repeat;
+	const reps = c.kind === 'dropped' || c.kind === 'swap' || c.kind === 'new' || was === now ? `${now ?? was}` : `${was} → ${now}`;
+	const more = was !== undefined && now !== undefined && now > was, less = was !== undefined && now !== undefined && now < was;
+	const label = { same: '', moved: T.moved, swap: T.swapped, dropped: T.dropped, new: T.added }[c.kind];
+	return (
+		<div className={`sg-row ${c.kind}`}>
+			<span className="muted sg-place">{c.kind === 'new' ? '+' : place}</span>
+			{c.kind === 'same' || c.kind === 'dropped' ? <MapCell store={store} e={c.from!} wide />
+				: c.kind === 'new' ? <><span className="muted sg-none">–</span><span className="sg-icon add"><Icon name="plus" /></span><MapCell store={store} e={c.to!} /></>
+					: c.kind === 'swap' ? <><MapCell store={store} e={c.from!} /><span className="sg-icon swap"><Icon name="swap" /></span><MapCell store={store} e={c.to!} /></>
+						: <><MapCell store={store} e={c.from!} /><span className="sg-icon moved"><Icon name="moved" /></span><span className="muted">{T.nowAt(c.now!)}</span></>}
+			<span className={more ? 'sg-rep good' : less ? 'sg-rep warn' : 'sg-rep'}><Icon name="repeat" />{reps}</span>
+			<span className={`sg-change ${c.kind}`}>{label}</span>
 		</div>
 	);
 };
@@ -40,7 +87,10 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 	const s = useStore(store, (st) => st.suggest);
 	const goals = useStore(store, (st) => (Array.isArray(st.settings.suggestGoals) ? st.settings.suggestGoals : []));
 	// a skill picked or unpicked; All XP clears the picks
-	const pick = (sk: string) => onSettings({ suggestGoals: goals.includes(sk) ? goals.filter((g) => g !== sk) : [...goals, sk] });
+	const pick = (sk: string) => {
+		const skills = goals.filter((g) => g !== CURRENT);
+		onSettings({ suggestGoals: skills.includes(sk) ? skills.filter((g) => g !== sk) : [...skills, sk] });
+	};
 	const mode = useStore(store, (st) => st.settings.suggestMode ?? 'best');
 	const sub = useStore(store, (st) => subOf(st.settings));
 	const hours = useStore(store, (st) => st.lookAhead);
@@ -54,8 +104,13 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 	const unsupported = useStore(store, (st) => st.unsupported);
 	const [name, setName] = useState<string>(T.defaultName);
 	const [saved, setSaved] = useState<number>(0);
+	const [overridden, setOverridden] = useState<number>(0);
 	// Maps ranked: folded at first
 	const [rankOpen, setRankOpen] = useState(false);
+	// the XP breakdown under the summary: folded, and folded again after each run
+	const [bdOpen, setBdOpen] = useState(false);
+	const [bdFor, setBdFor] = useState<unknown>(null);
+	if (s.status === 'done' && bdFor !== s.result) { setBdFor(s.result); setBdOpen(false); }
 	const running = s.status === 'running';
 	const display = useStore(store, (st) => st.settings.strainDisplay);
 	// the strain with the suggested queue: the Overview's gauge (or bar) and graph, drawn from a store of their own
@@ -79,11 +134,13 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 			<span className="sg-field"><span className="muted">{T.mode}</span>
 				<Segmented<string> label={T.mode} value={sub} options={subs[mode].options} onChange={(v) => onSettings({ [subs[mode].key]: v } as Partial<Settings>)} />
 			</span>
-			<div className="sg-goals" role="group" aria-label={T.goal}>
+			{/* Deadweight counts all XP, so its goal is grayed out */}
+			<div className={mode === 'dead' ? 'sg-goals off' : 'sg-goals'} role="group" aria-label={T.goal} aria-disabled={mode === 'dead'} title={mode === 'dead' ? T.goalOff : undefined}>
 				<span className="muted">{T.goal}</span>
-				<button type="button" className="chip" aria-pressed={!goals.length} disabled={running} onClick={() => onSettings({ suggestGoals: [] })}>{T.allXp}</button>
+				<button type="button" className="chip" aria-pressed={!goals.length} disabled={running || mode === 'dead'} onClick={() => onSettings({ suggestGoals: [] })}>{T.allXp}</button>
+				<button type="button" className="chip" aria-pressed={goals.includes(CURRENT)} disabled={running || mode === 'dead'} title={T.currentHelp} onClick={() => onSettings({ suggestGoals: [CURRENT] })}>{T.current}</button>
 				{SKILLS.map((sk: string) => (
-					<button key={sk} type="button" className="chip" aria-pressed={goals.includes(sk)} disabled={running} title={nameOf(sk)} onClick={() => pick(sk)}>
+					<button key={sk} type="button" className="chip" aria-pressed={goals.includes(sk)} disabled={running || mode === 'dead'} title={nameOf(sk)} onClick={() => pick(sk)}>
 						<SkillIcon id={sk} /><span>{nameOf(sk)}</span>
 					</button>
 				))}
@@ -91,7 +148,7 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 			<button type="button" className="btn sg-find" disabled={running} onClick={onSuggest}>{s.status === 'done' ? T.again : T.find}</button>
 		</div>
 	);
-	if (s.status === 'idle' || s.status === 'running') return <>{controls}{s.status === 'idle' && <div className="card empty">{T.start}</div>}</>;
+	if (s.status === 'idle' || s.status === 'running') return controls;
 	if (s.status === 'error') return <>{controls}<div className="card error">{s.message}</div></>;
 
 	const { base, best, ranked } = s.result;
@@ -100,32 +157,42 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 	const peakMode = mode === 'cool' || mode === 'heat';
 	const peakText = (t: number) => (t <= 0 ? T.peakNow : Number.isFinite(t) ? durShort(t) : T.peakNever);
 	const gain = peakMode ? (Number.isFinite(base.peakAt) && base.peakAt > 0 ? 1 - best.peakAt / base.peakAt : 0) : base.score > 0 ? best.score / base.score - 1 : 0;
-	const roleOf = (e: Entry) => ranked.find((r: Ranked) => keyOf(r.entry) === keyOf(e))?.role;
-	const before = new Map(base.entries.map((e) => [keyOf(e), e.repeat]));
-	const after = new Set(best.entries.map(keyOf));
-	const dropped = base.entries.filter((e) => !after.has(keyOf(e)));
+	const changes = changesOf(base.entries, best.entries);
+	const changed = changes.filter((c) => c.kind !== 'same' || c.from!.repeat !== c.to!.repeat).length;
 	const save = async () => {
 		try { await writePlaylist(s.result.row, name.trim() || T.defaultName, best.entries); setSaved(Date.now()); } catch { setSaved(-1); }
+	};
+	// the playlist the queue plays, rewritten with the suggestion (the game rebuilds the queue from it)
+	const override = async () => {
+		try { await writePlaylist(s.result.row, s.result.label, best.entries, { mustExist: true }); setOverridden(Date.now()); } catch { setOverridden(-1); }
 	};
 
 	return (
 		<>
 			{controls}
-			<div className="card sg-summary">
+			<div className={bdOpen ? 'card sg-summary-card check open' : 'card sg-summary-card check'}>
+			<button type="button" className="sg-summary-btn" aria-expanded={bdOpen} onClick={() => setBdOpen(!bdOpen)}>
+			<div className="sg-summary">
 				{peakMode ? (
 					<>
-						<div><div className="muted">{T.yours} · {T.peakIn}</div><div className="stat-value">{peakText(base.peakAt)}</div><div className="muted">{T.xpOnTheWay} <Xp value={base.xpToPeak} /></div></div>
+						<div><div className="muted">{T.yours} · {T.peakIn}</div><div className="stat-value">{peakText(base.peakAt)}</div><div className="muted">{T.xpOnTheWay} <Xp value={base.xpToPeak} /></div><QueueFacts q={base} hours={hours} /></div>
 						<div className="sg-arrow" aria-hidden="true">→</div>
-						<div><div className="muted">{T.suggested}</div><div className="stat-value">{peakText(best.peakAt)}</div><div className="muted">{T.xpOnTheWay} <Xp value={best.xpToPeak} /></div></div>
+						<div><div className="muted">{T.suggested}</div><div className="stat-value">{peakText(best.peakAt)}</div><div className="muted">{T.xpOnTheWay} <Xp value={best.xpToPeak} /></div><QueueFacts q={best} hours={hours} /></div>
 					</>
 				) : (
 					<>
-						<div><div className="muted">{T.yours} · {T.inLookAhead(hours)}</div><div className="stat-value"><Xp value={base.score} /></div></div>
+						<div><div className="muted">{T.yours} · {T.inLookAhead(hours)}</div><div className="stat-value"><Xp value={base.score} /></div><QueueFacts q={base} hours={hours} /></div>
 						<div className="sg-arrow" aria-hidden="true">→</div>
-						<div><div className="muted">{T.suggested}</div><div className="stat-value"><Xp value={best.score} /></div>{s.result.holds && !best.held && <div className="warn">{T.cantHold(TEXT.stages[s.result.zone]?.[0] ?? s.result.zone)}</div>}</div>
+						<div><div className="muted">{T.suggested}</div><div className="stat-value"><Xp value={best.score} /></div><QueueFacts q={best} hours={hours} />{s.result.holds && !best.held && <div className="warn">{T.cantHold(TEXT.stages[s.result.zone]?.[0] ?? s.result.zone)}</div>}</div>
 					</>
 				)}
 				<div className={gain > 0.002 ? 'sg-gain good' : 'sg-gain muted'}>{same ? T.noBetter : peakMode ? (Number.isFinite(base.peakAt) && Number.isFinite(best.peakAt) && best.peakAt < base.peakAt ? T.sooner(durShort(base.peakAt - best.peakAt)) : '') : `${gain >= 0 ? '+' : '−'}${(Math.abs(gain) * 100).toFixed(1)}%`}</div>
+			</div>
+			<span className="sg-hint muted"><span className="check-chevron" aria-hidden="true"><Icon name="chevron" /></span>{bdOpen ? T.breakdownHide : T.breakdownShow}</span>
+			</button>
+			<div className="check-fold" aria-hidden={!bdOpen}><div className="check-body">
+				<Breakdown base={base.bySkill} best={best.bySkill} counted={s.result.counted} />
+			</div></div>
 			</div>
 			{preview && (
 				<div className={display === 'bar' ? 'sg-strain bar' : 'sg-strain overview-top'}>
@@ -135,19 +202,16 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 			)}
 			{!same && (
 				<div className="card sg-queue">
-					<div className="card-head"><span className="card-title">{T.queue}</span><span className="muted">{T.tried(s.result.tried)}</span></div>
+					<div className="card-head"><span className="card-title">{T.queue}</span><span className="muted">{T.fromYours} · {T.changes(changed)}</span></div>
 					<div className="sg-list">
-						{best.entries.map((e, i) => {
-							const was = before.get(keyOf(e));
-							const change = was === undefined ? T.added : was !== e.repeat ? T.repeat(was, e.repeat) : '';
-							return <QueueRow key={`${keyOf(e)}:${i}`} store={store} e={e} role={roleOf(e)} change={change} />;
-						})}
+						{changes.map((c, i) => <ChangeRow key={i} store={store} c={c} place={i + 1} />)}
 					</div>
-					{dropped.length > 0 && <div className="sg-dropped muted">{T.dropped}: {dropped.map((e) => mapParts(e.title).title).join(', ')}</div>}
 					<div className="sg-save">
 						<label className="field"><span className="field-label">{T.name}</span><input value={name} onChange={(e) => setName(e.currentTarget.value)} /></label>
 						<button type="button" className="btn" onClick={() => void save()}>{saved > 0 ? T.saved : T.save}</button>
+						<button type="button" className="btn-outline" title={s.result.label || undefined} onClick={() => void override()}>{overridden > 0 ? T.overridden : T.override}</button>
 						{saved < 0 && <span className="error">{TEXT.errors.unknown as string}</span>}
+						{overridden < 0 && <span className="error">{T.noPlaylist}</span>}
 					</div>
 				</div>
 			)}

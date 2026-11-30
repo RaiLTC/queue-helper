@@ -1,7 +1,7 @@
 // The window: header, side menu and the open view. A part that fails shows a short message instead of taking the
 // whole window down.
 
-import { Component, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Component, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Settings } from '../settings.js';
 import { TEXT } from '../text.js';
 import { CLOSINGS, type Closing, ClosingFx, FUN_CLOSINGS } from './components/ClosingFx.js';
@@ -28,6 +28,9 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	static getDerivedStateFromError() { return { failed: true }; }
 	override render() { return this.state.failed ? <div className="card error">{TEXT.errors.crashed as string}</div> : this.props.children; }
 }
+
+/** How long the window takes to grow from small to full size. */
+const GROW_MS = 480;
 
 const Overview = ({ store }: { store: Store }) => {
 	const has = useStore(store, (s) => !!s.forecast);
@@ -64,6 +67,7 @@ export type AppProps = {
 	onClose: () => void,
 	/** Shows another character (the picker beside the version). */
 	onCharacter: (id: number) => void,
+	onPlaylist: (id: number) => void,
 	/** Suggest: find a better queue. */
 	onSuggest: () => void,
 	/** Jam: the next `count` plays of each Speed Jam / Memory map. */
@@ -74,7 +78,7 @@ export type AppProps = {
 	seenBefore: () => string,
 };
 
-export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSuggest, onJam, onView, onSettings, seenBefore }: AppProps) => {
+export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onPlaylist, onSuggest, onJam, onView, onSettings, seenBefore }: AppProps) => {
 	const open = useStore(store, (s) => s.open);
 	const view = useStore(store, (s) => s.view);
 	const settings = useStore(store, (s) => s.settings);
@@ -83,6 +87,9 @@ export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSu
 	const chatHole = useStore(store, (s) => s.chatHole);
 	const fadeState = useStore(store, (s) => s.fade);
 	const scannedAt = useStore(store, (s) => s.forecast?.scannedAt ?? 0);
+	// just launched: a small window (the header and the scan bar) until there's something to show; then it grows to
+	// its full size and the side menu and the page come in once it has (growing). It stays full after that
+	const hasForecast = useStore(store, (s) => !!s.forecast || !!s.unsupported);
 	const near = useStore(store, (s) => s.near);
 	const padPreview = useStore(store, (s) => s.padPreview);
 	const motion = useMotion(store);
@@ -93,6 +100,37 @@ export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSu
 	const [fx, setFx] = useState<{ kind: Closing, rect: { left: number, top: number, width: number, height: number } } | null>(null);
 	const win = useRef<HTMLDivElement>(null);
 	const offset = useRef({ x: 0, y: 0 });
+	const [opened, setOpened] = useState(false);
+	const [growing, setGrowing] = useState(false);
+	// opening up: back to the middle top to bottom (the small window may have been dragged), keeping where it was across
+	const fromY = useRef(0);
+	if (!opened && (hasForecast || view === 'settings' || view === 'whatsnew')) {
+		fromY.current = offset.current.y;
+		offset.current = { x: offset.current.x, y: 0 };
+		setOpened(true);
+		setGrowing(shown && motion);
+	}
+	const small = useRef<{ w: number, h: number } | null>(null);
+	// the small window's size, kept while it is small: where the growing starts
+	useLayoutEffect(() => {
+		const r = win.current?.getBoundingClientRect();
+		if (!opened && r && r.width) small.current = { w: win.current!.offsetWidth, h: win.current!.offsetHeight };
+	});
+	// growing: from the small size to the full one (layout pixels), then the side menu and the page come in
+	useLayoutEffect(() => {
+		const el = win.current, from = small.current;
+		if (!growing || !el || !from) { setGrowing(false); return; }
+		const to = { w: el.offsetWidth, h: el.offsetHeight };
+		el.style.width = `${from.w}px`; el.style.height = `${from.h}px`;
+		el.style.setProperty('--dy', `${fromY.current}px`);
+		void el.offsetHeight;
+		el.style.transition = `width ${GROW_MS}ms var(--ease-out), height ${GROW_MS}ms var(--ease-out), translate ${GROW_MS}ms var(--ease-out), opacity 200ms ease`;
+		el.style.width = `${to.w}px`; el.style.height = `${to.h}px`;
+		el.style.setProperty('--dy', '0px');
+		const t = setTimeout(() => { el.style.width = ''; el.style.height = ''; el.style.transition = ''; setGrowing(false); }, GROW_MS + 20);
+		return () => clearTimeout(t);
+	}, [growing]);
+	const solo = !opened || growing;
 	useEffect(() => {
 		if (open) { setShown(true); setClosing(null); setFx(null); return; }
 		if (!motion || !shown) { setShown(false); return; }
@@ -113,7 +151,7 @@ export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSu
 	const latest = latestVersion();
 	const unread = !!latest && (!settings.seenVersion || newer(latest, settings.seenVersion));
 	// each animation or effect the player turned off gets a class that stops just that (styles.css, StageFx.css)
-	const classes = ['window', settings.fade && fadeState === 'armed' && 'fade', !near && 'away', closing && 'closing', closing && `close-${closing}`, padPreview && 'pad-preview', !settings.animations && 'still', passThrough !== null && 'passing',
+	const classes = ['window', !opened && 'compact', settings.fade && fadeState === 'armed' && 'fade', !near && 'away', closing && 'closing', closing && `close-${closing}`, padPreview && 'pad-preview', !settings.animations && 'still', passThrough !== null && 'passing',
 		!settings.animPages && 'no-pages', !settings.animCharts && 'no-charts', !settings.animControls && 'no-controls',
 		!settings.stageParticles && 'no-particles', !settings.stageGlow && 'no-glow', !settings.xpColors && 'no-xp-colors'].filter(Boolean).join(' ');
 	const style = {
@@ -163,17 +201,18 @@ export const App = ({ store, version, onScan, onStop, onClose, onCharacter, onSu
 		{closing === 'blackhole' && <span className="hole-glow" aria-hidden="true" />}
 		<div ref={win} className={classes} style={style} hidden={!shown} role="dialog" aria-label={TEXT.name} onPointerDown={drag} onPointerEnter={inside} onPointerMove={inside} onClickCapture={sound}
 			onPointerLeave={() => { if (store.get().fade === 'entered') store.set({ fade: 'armed' }); }}>
-			<Header store={store} version={version} view={view} unread={unread} onView={onView} onClose={onClose} onCharacter={onCharacter} />
-			<div className="body">
-				<Rail tab={view} onTab={(t) => onView(t)} />
+			<Header store={store} version={version} view={view} unread={unread} onView={onView} onClose={onClose} onCharacter={onCharacter} onPlaylist={onPlaylist} />
+			<div className={solo ? 'body solo' : 'body'}>
+				{!solo && <Rail tab={view} onTab={(t) => onView(t)} />}
 				<main className="content">
 					{/* keyed by the view and the scan: a new page, or a new forecast, comes in card by card */}
-					{view === 'settings' ? <div className="view" key="settings"><Boundary><SettingsPage store={store} onChange={onSettings} /></Boundary></div>
+					{solo ? <ScanBar store={store} onScan={onScan} onStop={onStop} />
+						: view === 'settings' ? <div className="view" key="settings"><Boundary><SettingsPage store={store} onChange={onSettings} /></Boundary></div>
 						: view === 'whatsnew' ? <div className="view" key="whatsnew"><Boundary><WhatsNew seenBefore={seenBefore()} /></Boundary></div>
 							: (
 								<>
 									<ScanBar store={store} onScan={onScan} onStop={onStop} />
-									<div className="view" key={`${view}:${scannedAt}`}>
+									<div className={tab === 'overview' || tab === 'levels' ? 'view fill' : 'view'} key={`${view}:${scannedAt}`}>
 										{tab === 'overview' ? <Overview store={store} />
 											: tab === 'xp' ? <Boundary><XpPage store={store} onSettings={onSettings} /></Boundary>
 												: tab === 'levels' ? <Boundary><LevelsPage store={store} onSettings={onSettings} /></Boundary>

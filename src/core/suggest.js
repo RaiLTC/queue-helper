@@ -21,6 +21,9 @@ import { BAR_ZONES, stageOf } from './rules/fatigue.js';
 
 /** The steps, in order, as the progress bar shows them. */
 export const STEPS = ['read', 'now', 'rank', 'coolers', 'build', 'repeats', 'order', 'exact'];
+/** The goal that stands for the skills your queue trains now, and the share of its XP a skill needs to count. */
+export const CURRENT = 'current';
+const CURRENT_SHARE = 0.05;
 /** Repeats tried for each map: 0 (dropped) up to this. */
 const MAX_REPEAT = 4;
 /** Top performers taken from the whole map catalog (split between the goals). */
@@ -29,35 +32,50 @@ const LIBRARY_MAPS = 10;
 const BUILD_MAPS = 4;
 /** Passes over the repeats (each map's best count changes the strain the others play at). */
 const REPEAT_PASSES = 3;
+/** Playlist leaving its zone: the best ranked maps tried in place of each map, or added; and how many passes. */
+const FIX_MAPS = 8;
+const FIX_PASSES = 3;
+/** Playlist and Deadweight's Steady ones: the share of your queue's XP a queue must keep to count as holding. */
+const KEEP_XP = 0.7;
+/** Steady checks the strain this much further than the look-ahead (1.25: a quarter further). */
+const STEADY_PAST = 1.25;
+/** Steady: a drift that leaves the zone within this many hours counts against it; and how close to a zone's edge
+ *  counts as out (the bar, 0 to 1). */
+const STEADY_HOURS = 24;
+const EDGE = 0.02;
+/** Each zone's bar range (rules/fatigue.js stageOf). */
+const ZONE_EDGES = { cold: [0, BAR_ZONES[0] / 2], warming: [BAR_ZONES[0] / 2, BAR_ZONES[0]], peak: [BAR_ZONES[0], BAR_ZONES[1]], pushing: [BAR_ZONES[1], BAR_ZONES[2]], fatigued: [BAR_ZONES[2], 1] };
 
 /**
  * @typedef {{ beatmapId: number, title: string, lockedRate?: number, lockedMods?: string[], repeat: number, lengthSec?: number }} Entry
  * @typedef {{ entry: Entry, rate: number, heat: number, paired: number, role: 'heater' | 'steady' | 'cooler', from: 'queue' | 'history' | 'library' }} Ranked
- * @typedef {{ entries: Entry[], score: number, xp: number, samples: any[], peakAt: number, xpToPeak: number, held: boolean, tier: number, val: number }} Tried
+ * @typedef {{ entries: Entry[], score: number, xp: number, samples: any[], peakAt: number, xpToPeak: number, held: boolean, tier: number, val: number, bySkill: Record<string, number> }} Tried
  *   `score`: the goal's XP over the look-ahead; `peakAt`: seconds until the strain is in Peak (0: it is, Infinity: never
  *   in the look-ahead); `xpToPeak`: the goal's XP till then; `held`: Playlist kept the zone it started in. A queue beats
  *   another by `tier` (what the mode must have), then by `val` (the XP it then wants)
  * @typedef {{ hours: number, knots: number[], now: { t: number, minutes: number, bar: number, stage: string } }} StrainSetup  what the gauge and graph need
- * @typedef {{ base: Tried, best: Tried, ranked: Ranked[], coolers: Ranked[], row: any, tried: number, strain: StrainSetup, zone: string, holds: boolean }} Suggestion
- *   `holds`: the mode holds the zone the strain started in (`held` then says if it did)
+ * @typedef {{ base: Tried, best: Tried, ranked: Ranked[], coolers: Ranked[], row: any, tried: number, strain: StrainSetup, zone: string, holds: boolean, label: string, counted: string[] }} Suggestion
+ *   `holds`: the mode holds the zone the strain started in (`held` then says if it did); `label`: the playlist the queue
+ *   plays (Override playlist writes to it); `counted`: the skills the goal
+ *   counted (none: all; Current worked out)
  */
 
 /**
  * Finds a better queue.
- * @param {{ api: any, hours: number, runs: number, characterId?: number, goals: string[], mode: 'best' | 'cool' | 'heat' | 'dead',
+ * @param {{ api: any, hours: number, runs: number, characterId?: number, playlistId?: number, goals: string[], mode: 'best' | 'cool' | 'heat' | 'dead',
  *   sub: 'steady' | 'within' | 'xp' | 'max', signal: AbortSignal, onStep: (s: { step: number, frac: number, text?: string }) => void }} o
- *   `goals`: the skills whose XP counts (none: all XP). `mode`: 'best' (Playlist), 'cool' or 'heat' (into Peak from
+ *   `goals`: the skills whose XP counts (none: all XP; CURRENT: the ones your queue trains now). `mode`: 'best' (Playlist), 'cool' or 'heat' (into Peak from
  *   above / below), 'dead' (Deadweight). `sub`: the mode's Mode ('steady' / 'within' for Playlist, 'xp' / 'max' for
  *   Cooldown and Warm-up, 'xp' / 'steady' / 'within' for Deadweight)
  * @returns {Promise<Suggestion>}
  */
-export async function runSuggest({ api, hours, runs, characterId = 0, goals, mode = 'best', sub = mode === 'best' ? 'steady' : 'max', signal, onStep }) {
+export async function runSuggest({ api, hours, runs, characterId = 0, playlistId = 0, goals, mode = 'best', sub = mode === 'best' ? 'steady' : 'max', signal, onStep }) {
 	const at = (step, frac = 0, text) => onStep({ step, frac, text });
 	const stop = () => { if (signal.aborted) throw new DOMException('stopped', 'AbortError'); };
 
 	// 1. read: the character, its strain, the queue, the simulator's settings
 	at(0);
-	const prep = await prepareScan({ api, hours, runs, quick: true, characterId, onProgress: () => {} });
+	const prep = await prepareScan({ api, hours, runs, quick: true, characterId, playlistId, onProgress: () => {} });
 	const { row, queue, ctx } = prep;
 	stop();
 
@@ -65,51 +83,79 @@ export async function runSuggest({ api, hours, runs, characterId = 0, goals, mod
 	at(1);
 	const baseRaw = await forecast(queue, { ...ctx, quick: true }, () => {}, signal);
 	const reuse = { memoryLocal: baseRaw.memoryLocal, memory: baseRaw.memory, triesFrom: baseRaw.triesFrom, calib: baseRaw.calib, medals: baseRaw.medals, recent: baseRaw.recentPlays };
-	const worth = (sk) => (!goals.length || goals.includes(sk) ? 1 : 0);
+	// the Current goal: the skills your queue trains now (each giving at least CURRENT_SHARE of its XP)
+	if (goals.includes(CURRENT)) {
+		const gain = await gainsOf(baseRaw, queue);
+		const bySkill = Object.fromEntries(SKILLS.map((sk) => [sk, baseRaw.plays.reduce((t, p) => t + gain(p, sk), 0)]));
+		const total = Object.values(bySkill).reduce((t, v) => t + v, 0);
+		goals = SKILLS.filter((sk) => total > 0 && bySkill[sk] >= total * CURRENT_SHARE);
+	}
+	// Deadweight counts all XP: it weighs the queue's own maps, whatever the goal
+	const worth = (sk) => (mode === 'dead' || !goals.length || goals.includes(sk) ? 1 : 0);
 	// Playlist (and Deadweight's Steady ones) hold the zone the strain is in now
 	const zone = stageOf(prep.nowBar);
 	const holds = mode === 'best' || (mode === 'dead' && sub !== 'xp');
 	let tried = 0;
+	// the XP a holding queue must keep (set once your queue's is known)
+	let floor = 0;
 	/** A queue's forecast and score: the goal's XP over the look-ahead. */
 	const evaluate = async (entries, { exact = false, span = hours } = {}) => {
 		stop();
 		const q = { ...queue, entries };
-		const r = await forecast(q, { ...ctx, hours: span, quick: !exact, reuse }, () => {}, signal);
+		// Steady also looks STEADY_PAST further than the look-ahead: a drift that only shows after it still counts
+		const past = holds && sub === 'steady' ? STEADY_PAST : 1;
+		const r = await forecast(q, { ...ctx, hours: span * past, quick: !exact, reuse }, () => {}, signal);
+		const shown = r.samples.filter((x) => x.t <= span * 3600);
 		const gain = await gainsOf(r, q);
 		let score = 0, xp = 0, xpToPeak = 0;
 		// when the strain is first in Peak: now, after some play, or never in the look-ahead
 		const inPeak = (b) => b >= BAR_ZONES[0] && b < BAR_ZONES[1];
 		const hit = r.samples.find((x) => inPeak(x.bar));
 		const peakAt = hit ? hit.t : Infinity;
+		/** @type {Record<string, number>} each skill's XP over the look-ahead, goal or not (the XP breakdown) */
+		const bySkill = Object.fromEntries(SKILLS.map((sk) => [sk, 0]));
+		// the XP is the look-ahead's only
 		for (const p of r.plays) for (const sk of SKILLS) {
+			if (p.end > span * 3600) break;
 			const g = gain(p, sk) * worth(sk);
-			xp += gain(p, sk); score += g;
+			xp += gain(p, sk); score += g; bySkill[sk] += gain(p, sk);
 			if (p.end <= peakAt) xpToPeak += g;
 		}
-		// Playlist: the minutes out of the zone it started in, over the look-ahead; Steady also wants the last loop to end
-		// no higher than it started (else it leaves the zone later)
+		// Playlist: the minutes out of the zone it started in, over the look-ahead; Steady also wants the strain level:
+		// the last loop ending where it started, neither climbing nor sliding (either leaves the zone later)
 		let outSec = 0, drift = 0;
-		const end = span * 3600;
-		for (let k = 1; k < r.samples.length && r.samples[k].t <= end; k++) if (stageOf(r.samples[k].bar) !== zone) outSec += r.samples[k].t - r.samples[k - 1].t;
+		const end = span * past * 3600;
+		// Steady also keeps off the zone's edges (where any rise or slide leaves it): EDGE of either counts as out
+		const [lo, hi] = ZONE_EDGES[zone];
+		const inside = (b) => stageOf(b) === zone && (sub !== 'steady' || ((lo <= 0 || b >= lo + EDGE) && (hi >= 1 || b <= hi - EDGE)));
+		for (let k = 1; k < r.samples.length && r.samples[k].t <= end; k++) if (!inside(r.samples[k].bar)) outSec += r.samples[k].t - r.samples[k - 1].t;
 		const last = r.samples.filter((x) => x.t <= end).pop();
 		if (sub === 'steady' && last && r.loopSec > 0 && r.loopSec <= last.t) {
 			const from = r.samples.find((x) => x.t >= last.t - r.loopSec);
 			if (from) drift = last.bar - from.bar;
 		}
-		const rising = sub === 'steady' && drift > 0.002 ? 1 + Math.ceil(drift * 100) : 0;
+		// the drift as time: how long, at the last loop's drift, till the strain leaves the zone. Leaving within
+		// STEADY_HOURS counts against it, the sooner the more (ten minutes out for each hour short)
+		const perHour = r.loopSec > 0 ? (drift / r.loopSec) * 3600 : 0;
+		const room = last ? (perHour > 0 ? (hi >= 1 ? Infinity : hi - last.bar) : (lo <= 0 ? Infinity : last.bar - lo)) : Infinity;
+		const leaveH = Math.abs(perHour) > 1e-6 ? Math.max(0, room) / Math.abs(perHour) : Infinity;
+		const drifting = sub === 'steady' && leaveH < STEADY_HOURS ? Math.ceil((STEADY_HOURS - leaveH) * 10) : 0;
 		// what the mode must have (more is better), then the XP it wants
 		let tier = 0, val = score;
-		if (holds) tier = -(Math.ceil(outSec / 60) + rising);
+		// holding the zone comes first, but never by giving up most of the XP: a queue under KEEP_XP of yours ranks
+		// below any that keeps it (so Steady fixes a queue by adding maps, not by dropping them all)
+		if (holds) tier = -(Math.ceil(outSec / 60) + drifting) - (score < floor ? 1e6 : 0);
 		else if (mode === 'dead') tier = 0;
 		else if (sub === 'max') { tier = Number.isFinite(peakAt) ? -Math.ceil(peakAt / 60) : -1e6; val = xpToPeak; }
 		else tier = Number.isFinite(peakAt) ? 0 : -1;
 		tried++;
-		return { r, entries, score, xp, samples: r.samples, peakAt, xpToPeak, held: outSec < 60 && !rising, tier, val };
+		return { r, entries, score, xp, samples: shown, peakAt, xpToPeak, held: outSec < 60 && !drifting, tier, val, bySkill };
 	};
 	/** Whether a queue beats another: a higher tier, or the same and more XP (by 0.1%; by any, Max Cooldown / Max Warm-up). */
 	const better = (a, b) => a.tier > b.tier || (a.tier === b.tier && (sub === 'max' ? a.val > b.val + 1 : a.val > b.val * 1.001));
 	const order = (a, b) => b.tier - a.tier || b.val - a.val;
 	const base = await evaluate(queue.entries);
+	floor = base.score * KEEP_XP;
 	stop();
 
 	// 3. rank: every map once (the queue's, your best and easiest of the last week, and the top performers in the whole
@@ -187,7 +233,7 @@ export async function runSuggest({ api, hours, runs, characterId = 0, goals, mod
 				for (let r = 0; r <= MAX_REPEAT; r++) {
 					if (r === cur.entries[i].repeat) continue;
 					if (r === 0 && cur.entries.length <= 1) continue;
-					at(5, (pass * cur.entries.length + i + r / (MAX_REPEAT + 1)) / (REPEAT_PASSES * cur.entries.length), `${label} · ${cur.entries[i].title} ×${r}`);
+					at(5, (pass * cur.entries.length + i + r / (MAX_REPEAT + 1)) / (REPEAT_PASSES * cur.entries.length), `${label} · ${cur.entries[i].title} x${r}`);
 					const entries = r === 0 ? cur.entries.filter((_, j) => j !== i) : cur.entries.map((e, j) => (j === i ? { ...e, repeat: r } : e));
 					const t = await evaluate(entries);
 					if (better(t, cur)) { cur = t; gained = true; if (r === 0) { i--; break; } }
@@ -200,6 +246,27 @@ export async function runSuggest({ api, hours, runs, characterId = 0, goals, mod
 	const improved = [];
 	for (const [k, s] of starts.entries()) improved.push(await improve(s, k === 0 ? 'your queue' : 'built'));
 	let best = improved.sort(order)[0];
+
+	// Playlist, still leaving its zone (or drifting, Steady): each map swapped for each of the best ranked maps, and each
+	// of those added, keeping what holds it better; then the repeats again
+	if (mode === 'best' && best.tier < 0) {
+		const pool = ranked.slice(0, FIX_MAPS).map((x) => x.entry);
+		for (let pass = 0; pass < FIX_PASSES && best.tier < 0; pass++) {
+			let gained = false;
+			const n = best.entries.length;
+			for (let i = 0; i <= n; i++) {
+				for (const [k, c] of pool.entries()) {
+					at(5, (i * pool.length + k) / ((n + 1) * pool.length), `fix · ${c.title}`);
+					// i < n: map i swapped for c (its repeats kept); i === n: c added at the end
+					const entries = i < n ? best.entries.map((e, j) => (j === i ? { ...c, repeat: e.repeat } : e)) : [...best.entries, { ...c, repeat: 1 }];
+					const t = await evaluate(entries);
+					if (better(t, best)) { best = t; gained = true; }
+				}
+			}
+			if (!gained) break;
+			best = await improve(best, 'fix');
+		}
+	}
 
 	// 7. order: each map moved to every place, keeping a move that gains (Deadweight keeps the queue's order)
 	at(6);
@@ -221,7 +288,7 @@ export async function runSuggest({ api, hours, runs, characterId = 0, goals, mod
 	at(7, 0.5);
 	const exactBest = await evaluate(best.entries, { exact: true });
 	saveCache();
-	const strip = ({ entries, score, xp, samples, peakAt, xpToPeak, held, tier, val }) => ({ entries, score, xp, samples, peakAt, xpToPeak, held, tier, val });
-	return { base: strip(exactBase), best: strip(order(exactBest, exactBase) <= 0 ? exactBest : exactBase), ranked, coolers: pickCoolers, row, tried, zone, holds,
+	const strip = ({ entries, score, xp, samples, peakAt, xpToPeak, held, tier, val, bySkill }) => ({ entries, score, xp, samples, peakAt, xpToPeak, held, tier, val, bySkill });
+	return { base: strip(exactBase), best: strip(order(exactBest, exactBase) <= 0 ? exactBest : exactBase), ranked, coolers: pickCoolers, row, tried, zone, holds, label: String(queue.label || ''), counted: goals,
 		strain: { hours, knots: prep.knots, now: { t: 0, minutes: prep.startMinutes, bar: prep.nowBar, stage: stageOf(prep.nowBar) } } };
 }
