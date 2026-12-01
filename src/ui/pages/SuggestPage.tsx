@@ -7,11 +7,11 @@ import { writePlaylist } from '../../core/game.js';
 import { SKILLS } from '../../core/game.js';
 import { type Change, changesOf } from '../../core/changes.js';
 import { CURRENT, type Entry, type Ranked } from '../../core/suggest.js';
-import { type Settings, subOf } from '../../settings.js';
+import { LIMITS, type Settings, subOf } from '../../settings.js';
 import { TEXT } from '../../text.js';
 import { backdrop, useBackground } from '../background.js';
-import { Segmented } from '../components/controls.js';
-import { Icon } from '../components/Icon.js';
+import { NumberField, Segmented, Switch } from '../components/controls.js';
+import { Icon, Times } from '../components/Icon.js';
 import { Gauge } from '../components/Gauge.js';
 import { StrainBar } from '../components/StrainBar.js';
 import { StrainGraph } from '../components/StrainGraph.js';
@@ -94,9 +94,14 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 	const mode = useStore(store, (st) => st.settings.suggestMode ?? 'best');
 	const sub = useStore(store, (st) => subOf(st.settings));
 	const hours = useStore(store, (st) => st.lookAhead);
+	const diminish = useStore(store, (st) => st.settings.suggestDiminish ?? true);
+	const knee = useStore(store, (st) => st.settings.suggestKnee ?? 2);
+	// balancing applies with two or more skills (Current can be several), not to Deadweight
+	const balanced = mode !== 'dead' && (goals.filter((g) => g !== CURRENT).length > 1 || goals.includes(CURRENT));
 	// each kind's Mode: its options, and the setting it's kept in
-	const subs: Record<Settings['suggestMode'], { key: 'suggestSteady' | 'suggestCool' | 'suggestHeat' | 'suggestDead', options: [string, string][] }> = {
+	const subs: Record<Settings['suggestMode'], { key: 'suggestSteady' | 'suggestNew' | 'suggestCool' | 'suggestHeat' | 'suggestDead', options: [string, string][] }> = {
 		best: { key: 'suggestSteady', options: [['steady', T.steady], ['within', T.steadyWithin(hours)]] },
+		new: { key: 'suggestNew', options: [['steady', T.steady], ['within', T.steadyWithin(hours)], ['xp', T.maxXp]] },
 		cool: { key: 'suggestCool', options: [['xp', T.maxXp], ['max', T.maxCool]] },
 		heat: { key: 'suggestHeat', options: [['xp', T.maxXp], ['max', T.maxHeat]] },
 		dead: { key: 'suggestDead', options: [['xp', T.maxXp], ['steady', T.steady], ['within', T.steadyWithin(hours)]] },
@@ -145,6 +150,15 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 					</button>
 				))}
 			</div>
+			{/* two or more skills: how they're balanced (grayed out otherwise) */}
+			<div className={balanced ? 'sg-balance' : 'sg-balance off'} title={balanced ? T.diminishHelp : T.diminishOff} aria-disabled={!balanced}>
+				<span className="muted">{T.balance}</span>
+				<Switch label={T.diminish} on={diminish} onChange={(v) => onSettings({ suggestDiminish: v })} />
+				<span>{T.diminish}</span>
+				<span className={diminish ? undefined : 'sg-balance-knee off'}>
+					<NumberField label={T.diminish} value={knee} min={LIMITS.suggestKnee[0]} max={LIMITS.suggestKnee[1]} before={<Times />} decimal onChange={(v) => onSettings({ suggestKnee: v })} />
+				</span>
+			</div>
 			<button type="button" className="btn sg-find" disabled={running} onClick={onSuggest}>{s.status === 'done' ? T.again : T.find}</button>
 		</div>
 	);
@@ -157,7 +171,8 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 	const peakMode = mode === 'cool' || mode === 'heat';
 	const peakText = (t: number) => (t <= 0 ? T.peakNow : Number.isFinite(t) ? durShort(t) : T.peakNever);
 	const gain = peakMode ? (Number.isFinite(base.peakAt) && base.peakAt > 0 ? 1 - best.peakAt / base.peakAt : 0) : base.score > 0 ? best.score / base.score - 1 : 0;
-	const changes = changesOf(base.entries, best.entries);
+	// a new playlist isn't a change of yours: its maps, as they are
+	const changes: Change[] = s.result.fresh ? best.entries.map((e) => ({ kind: 'same', from: e, to: e })) : changesOf(base.entries, best.entries);
 	const changed = changes.filter((c) => c.kind !== 'same' || c.from!.repeat !== c.to!.repeat).length;
 	const save = async () => {
 		try { await writePlaylist(s.result.row, name.trim() || T.defaultName, best.entries); setSaved(Date.now()); } catch { setSaved(-1); }
@@ -183,7 +198,7 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 					<>
 						<div><div className="muted">{T.yours} · {T.inLookAhead(hours)}</div><div className="stat-value"><Xp value={base.score} /></div><QueueFacts q={base} hours={hours} /></div>
 						<div className="sg-arrow" aria-hidden="true">→</div>
-						<div><div className="muted">{T.suggested}</div><div className="stat-value"><Xp value={best.score} /></div><QueueFacts q={best} hours={hours} />{s.result.holds && !best.held && <div className="warn">{T.cantHold(TEXT.stages[s.result.zone]?.[0] ?? s.result.zone)}</div>}</div>
+						<div><div className="muted">{T.suggested}</div><div className="stat-value"><Xp value={best.score} /></div><QueueFacts q={best} hours={hours} />{s.result.holds && !best.held && <div className="warn">{best.leaveAt > 0 ? T.leavesIn(TEXT.stages[s.result.zone]?.[0] ?? s.result.zone, Math.round(best.leaveAt)) : T.cantHold(TEXT.stages[s.result.zone]?.[0] ?? s.result.zone)}</div>}</div>
 					</>
 				)}
 				<div className={gain > 0.002 ? 'sg-gain good' : 'sg-gain muted'}>{same ? T.noBetter : peakMode ? (Number.isFinite(base.peakAt) && Number.isFinite(best.peakAt) && best.peakAt < base.peakAt ? T.sooner(durShort(base.peakAt - best.peakAt)) : '') : `${gain >= 0 ? '+' : '−'}${(Math.abs(gain) * 100).toFixed(1)}%`}</div>
@@ -202,7 +217,7 @@ export const SuggestPage = ({ store, onSettings, onSuggest }: { store: Store, on
 			)}
 			{!same && (
 				<div className="card sg-queue">
-					<div className="card-head"><span className="card-title">{T.queue}</span><span className="muted">{T.fromYours} · {T.changes(changed)}</span></div>
+					<div className="card-head"><span className="card-title">{T.queue}</span><span className="muted">{s.result.fresh ? `${T.kinds.new} · ${T.maps(best.entries.length)}` : `${T.fromYours} · ${T.changes(changed)}`}</span></div>
 					<div className="sg-list">
 						{changes.map((c, i) => <ChangeRow key={i} store={store} c={c} place={i + 1} />)}
 					</div>

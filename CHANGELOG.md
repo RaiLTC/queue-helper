@@ -2,6 +2,27 @@
 
 All notable changes to Queue Helper. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-01
+
+### Added
+
+- Suggest: New playlist builds a playlist from scratch for the skills you pick
+- Suggest: Balance (diminishing returns) keeps one skill from taking over when two or more are picked; hover it for how it works
+- Settings: a hidden Debug section (click the version 5 times) can keep every simulation and export your data to a file
+
+### Changed
+
+- Suggest finds better new maps for every goal, using the XP the official sim and players at your level really got
+- Suggest builds playlists the way the official sim does, then drops weak maps and repeats good ones
+- Suggest: a playlist that slowly drifts out of your zone says about when it leaves
+- Suggest: with two or more skills picked, each one goes up instead of the biggest taking over
+- Suggest checks its best few playlists again before showing one, so it picks the real best
+
+### Fixed
+
+- Suggest: Steady playlists could still slowly drift out of your zone
+- Suggest: the progress bar could jump backwards during Repeats
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
