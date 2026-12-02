@@ -154,6 +154,9 @@ export async function mapNames() {
 const catalogLen = {};
 /** And its star rating. */
 const catalogStars = {};
+/** Whether a map is a 4K mania map by the catalog (the game keeps 7K plays in the same tables as 4K ones); a map the
+ *  catalog doesn't have (or not read yet) counts as 4K. */
+export const is4k = (id) => { const i = catalogInfo[id]; return !i || (i.mode === 3 && i.keys === 4); };
 /** And its keys, mode, note and long-note counts, BPM, and whether it's tagged an LN map. */
 const catalogInfo = {};
 /** Whether the server counts a map as an LN map (its `ln` tag, set by hand): LN Specialist's Release XP is on those
@@ -201,7 +204,7 @@ const PHYSICAL_GOALS = new Set(['speed', 'stamina', 'jackspeed', 'coordination',
 /** Every 4K map in the catalog: id, name, stars and length (seconds at 1x). */
 export const catalogEntries = async () => {
   const names = await mapNames();
-  return Object.keys(catalogInfo).map(Number).filter(id => catalogInfo[id].mode === 3 && catalogInfo[id].keys === 4 && catalogLen[id] > 0)
+  return Object.keys(catalogInfo).map(Number).filter(id => is4k(id) && catalogLen[id] > 0)
     .map(id => ({ id, title: names[id] || `Map ${id}`, stars: num(catalogStars[id]), lengthSec: catalogLen[id] }));
 };
 /** The last library pick: maps considered, and how many were ruled out by their proven ceiling. */
@@ -215,7 +218,7 @@ export async function libraryMaps(row, skipIds, { goal = 'all', rate = 1, mods =
   let hardest = 0;
   try {
     const rows = (await gameRows('SELECT beatmapId, rate FROM score WHERE characterId = ? AND playedAt >= ?', [row.id, Date.now() - 30 * DAY_MS])) || [];
-    for (const x of rows) hardest = Math.max(hardest, num(catalogStars[num(x.beatmapId)]) * (num(x.rate) || 1));
+    for (const x of rows) if (is4k(num(x.beatmapId))) hardest = Math.max(hardest, num(catalogStars[num(x.beatmapId)]) * (num(x.rate) || 1));
   } catch (_) {}
   const cap = hardest > 0 ? hardest * 1.05 : Infinity;
   // your real fails lately, per map: a map you often fail is worth less than its XP says
@@ -231,7 +234,7 @@ export async function libraryMaps(row, skipIds, { goal = 'all', rate = 1, mods =
   // the most XP a minute a map could give the goal, by the game's own XP formula (memory can't be bounded, so left out)
   const goalSkills = goal === 'all' ? SKILLS.filter((s) => s !== 'memory') : [goal];
   const ceilingPerMin = (id) => { const minutes = Math.max(0.1, catalogLen[id] / rate / 60); return goalSkills.reduce((t, s) => { const c = xpCeiling(row, id, rate, s, mods, everPlayed.has(id)); return Number.isFinite(c) ? t + c : t; }, 0) / minutes; };
-  const ids = Object.keys(catalogInfo).map(Number).filter(id => catalogInfo[id].mode === 3 && catalogInfo[id].keys === 4);
+  const ids = Object.keys(catalogInfo).map(Number).filter(is4k);
   const scored = [];
   for (const id of ids) {
     if (skip.has(id) || !catalogLen[id] || !names[id]) continue;
@@ -315,7 +318,8 @@ export async function historyMaps(row, skipIds, { days = 7, top = 5, easy = 0 } 
   const byMap = new Map();
   for (const x of rows) {
     const id = num(x.id);
-    if (!id || skip.has(id) || !catalogLen[id]) continue;
+    // 4K maps only: 7K plays sit in the same tables
+    if (!id || skip.has(id) || !catalogLen[id] || !is4k(id)) continue;
     let xp = 0;
     try { const g = JSON.parse(x.gains || '{}'); for (const v of Object.values(g || {})) xp += num(v); } catch (_) {}
     const m = byMap.get(id) || { id, rate: num(x.rate) || 1, mods: x.mods, xp: 0, n: 0 };
@@ -400,6 +404,30 @@ export const logProblem = (where, msg) => {
   if (diagLog.length > 20) diagLog.shift();
 };
 
+let profileKept = null;
+/** What the server works out for a character (its public profile, GET /api/v2/characters/:id, 4K): the medals' XP
+ *  multiplier, each skill's genetics XP multiplier, and the strain bar now (0 to 1). Null when it can't be reached.
+ *  Kept for `maxAgeMs` (the bar moves: a scan asks for it fresh, and the rest of the scan reuses that answer). */
+export async function serverProfile(id, maxAgeMs = 600000) {
+  if (!id) return null;
+  if (profileKept && profileKept.id === id && Date.now() - profileKept.at < maxAgeMs) return profileKept.value;
+  let value = null;
+  try {
+    const res = await fetchT(`${API_URL}/api/v2/characters/${id}`, { credentials: 'include' });
+    if (res.ok) {
+      const body = await res.json();
+      const skills = body && body.skills && typeof body.skills === 'object' ? body.skills : {};
+      const mult = (sk, part) => { const v = Number(skills[sk] && skills[sk].xp_multipliers && skills[sk].xp_multipliers[part]); return v >= 1 ? v : undefined; };
+      const genetics = {};
+      for (const sk of SKILLS) { const g = mult(sk, 'genetics'); if (g !== undefined) genetics[sk] = g; }
+      const bar = Number(body && body.warmup && body.warmup.bar);
+      value = { medals: mult(SKILLS[0], 'medals'), genetics, bar: Number.isFinite(bar) && bar >= 0 && bar <= 1 ? bar : undefined };
+    } else logProblem('profile', `server answered ${res.status}`);
+  } catch (e) { logProblem('profile', e); }
+  if (value) profileKept = { id, at: Date.now(), value };
+  return value;
+}
+
 /** The character's medal XP multiplier, from its public profile on the server: { ok, multiplier, held, unknown },
  *  `ok` false when the server can't be reached. Kept for 10 minutes. */
 export async function medalsOf(row) {
@@ -420,6 +448,9 @@ export async function medalsOf(row) {
       value = { ok: true, multiplier, held: ids.length, unknown };
     } else logProblem('medals', `server answered ${res.status}`);
   } catch (e) { logProblem('medals', e); /* offline: learned from real plays instead */ }
+  // the server's own multiplier (what it gives XP with): the list above misses medals added since it was written
+  const server = (await serverProfile(id))?.medals;
+  if (server) value = { ...value, ok: true, multiplier: server, unknown: 0 };
   if (value.ok) medalsKept = { id, at: Date.now(), value };
   return value;
 }
@@ -427,7 +458,9 @@ export async function medalsOf(row) {
 export async function playsSince(row, since) {
   try {
     const rows = await gameRows('SELECT playedAt, beatmapId FROM score WHERE characterId = ? AND playedAt >= ? ORDER BY playedAt ASC', [row.id, since]);
-    return (rows || []).map(x => ({ at: num(x.playedAt), id: num(x.beatmapId) })).filter(x => x.id).sort((a, b) => a.at - b.at);
+    // 4K plays only: the server's mindblock counts its own mode's plays (mindblock.ts), and 7K's sit in the same table
+    // (by the catalog the scan has read; no request of its own)
+    return (rows || []).map(x => ({ at: num(x.playedAt), id: num(x.beatmapId) })).filter(x => x.id && is4k(x.id)).sort((a, b) => a.at - b.at);
   } catch (_) { return []; }
 }
 
