@@ -13,9 +13,9 @@ import { LIMITS, type Settings, settingsStore, subOf } from './settings.js';
 import { TEXT } from './text.js';
 import { releaseBackgrounds } from './core/backgrounds.js';
 import { flushCache } from './core/forecast.js';
-import { exportDebug, flushDebug, setDebug } from './core/debug.js';
+import { exportDebug, flushDebug, setCallLog, setDebug, watchApi } from './core/debug.js';
 import { runSuggest } from './core/suggest.js';
-import { playlistsOf } from './core/game.js';
+import { API_URL, fetchT } from './core/game.js';
 import { runJam } from './core/jam.js';
 import { type Cue, play } from './ui/sound.js';
 import { App } from './ui/App.js';
@@ -23,6 +23,7 @@ import { latestVersion } from './ui/pages/WhatsNew.js';
 import { type View, createStore } from './ui/store.js';
 import { STYLESHEET } from './ui/stylesheet.js';
 import { attachWindowBehaviours } from './ui/window/behaviours.js';
+import { veil } from './ui/veil.js';
 
 const TOGGLE = 'Alt+Shift+F';
 
@@ -47,10 +48,14 @@ const untilStopped = <T,>(work: Promise<T>, signal: AbortSignal): Promise<T> => 
 	work.then(ok, no).finally(() => signal.removeEventListener('abort', stop));
 });
 
+/** How long a switch waits for the game to follow, and then for it to draw. */
+const SWITCH_WAIT_MS = 6000, SWITCH_SETTLE_MS = 1200;
+
 export class QueueHelper extends ReactAddon {
 	private readonly store = (() => {
 		const settings = loadSettings();
 		setDebug(settings.debug && settings.keepSims);
+		setCallLog(settings.debug);
 		return createStore({
 			open: false, suggest: { status: 'idle' }, jam: { status: 'idle' }, characters: [], characterId: 0, playlists: [], playlistId: 0, view: 'overview', lookAhead: settings.lookAhead, scan: { status: 'idle' }, forecast: null, hoverT: null,
 			unsupported: null, strainNow: null, settings, undo: null, passThrough: null, chatHole: '', fade: 'armed', near: true, padPreview: false,
@@ -112,6 +117,9 @@ export class QueueHelper extends ReactAddon {
 		await super.onUnmount();
 	}
 
+	/** The game's API, each call logged while Debug is shown (Settings → Debug → API calls). */
+	private get api() { return watchApi(this.game.api); }
+
 	/** The game mode picked in game, when the forecast doesn't support it (7K): its strain is shown as it is now. */
 	private noForecastMode: Mode | null = null;
 
@@ -125,7 +133,7 @@ export class QueueHelper extends ReactAddon {
 	/** A mode without a forecast: read its strain as it is now (one API call and one database read). */
 	private async readNow(mode: Mode): Promise<void> {
 		try {
-			const strainNow = await readStrainNow(this.game.api, mode);
+			const strainNow = await readStrainNow(this.api, mode);
 			if (this.noForecastMode === mode) this.store.set({ strainNow, scan: { status: 'idle' } });
 		} catch (e) {
 			const known = e instanceof ScanError ? TEXT.errors[e.message] : undefined;
@@ -157,7 +165,7 @@ export class QueueHelper extends ReactAddon {
 	/** The picker's characters: every one on this client with a name, the game's first. Read each time the window opens. */
 	private async loadCharacters(): Promise<void> {
 		try {
-			const api = this.game.api as { me?: (o: { ruleset: string }) => Promise<{ character_id?: number } | null> } | undefined;
+			const api = this.api as { me?: (o: { ruleset: string }) => Promise<{ character_id?: number } | null> } | undefined;
 			const me = await api?.me?.({ ruleset: 'mania4k' }).catch(() => null);
 			const gameId = Number(me?.character_id) || 0;
 			const rows = await gameCharacter.list();
@@ -183,7 +191,7 @@ export class QueueHelper extends ReactAddon {
 		try {
 			const { settings, lookAhead, characterId, playlistId } = store.get();
 			const result = await untilStopped(runSuggest({
-				api: this.game.api, hours: lookAhead, runs: settings.runsPerPlay, characterId, playlistId,
+				api: this.api, hours: lookAhead, runs: settings.runsPerPlay, characterId, playlistId,
 				goals: Array.isArray(settings.suggestGoals) ? settings.suggestGoals : [], mode: settings.suggestMode ?? 'best', sub: subOf(settings), knee: settings.suggestDiminish === false ? 0 : settings.suggestKnee ?? 2, signal: controller.signal,
 				onStep: ({ step, frac, text }) => { if (this.suggesting === controller) store.set({ suggest: { status: 'running', step, frac, text } }); },
 			}), controller.signal);
@@ -210,7 +218,7 @@ export class QueueHelper extends ReactAddon {
 		try {
 			const { settings, lookAhead, characterId } = store.get();
 			const maps = await untilStopped(runJam({
-				api: this.game.api, hours: lookAhead, runs: settings.runsPerPlay, characterId, playlistId: store.get().playlistId, count, signal: controller.signal,
+				api: this.api, hours: lookAhead, runs: settings.runsPerPlay, characterId, playlistId: store.get().playlistId, count, signal: controller.signal,
 				onProgress: ({ done, text }) => { if (this.suggesting === controller) store.set({ jam: { status: 'running', done, text } }); },
 			}), controller.signal);
 			store.set({ jam: { status: 'done', maps, at: store.get().forecast?.scannedAt ?? Date.now(), count } });
@@ -224,34 +232,37 @@ export class QueueHelper extends ReactAddon {
 		}
 	}
 
-	/** The character picked last (its playlists may still be loading). */
-	private picking = 0;
+	private switching = false;
 
-	/** Shows another character (0: back to the game's), and scans for it. Another character's forecast reads one of
-	 *  its saved playlists: the one last picked for it, or its only one. */
-	private async pickCharacter(id: number): Promise<void> {
-		this.picking = id;
-		const { characters, settings } = this.store.get();
-		const inGame = characters.find((c) => c.inGame)?.id ?? 0;
-		const characterId = id === inGame ? 0 : id;
-		let playlists: { id: number, name: string, maps: number }[] = [];
-		if (characterId) {
-			try { playlists = await playlistsOf(characterId); } catch (e) { this.log.error('reading the playlists failed', e); }
+	/** Switches the game to another character, as its Character Switcher does (the server tells the open game to
+	 *  follow), behind the black screen; then scans that character's own queue. Not while a scan or Suggest runs. */
+	private async switchCharacter(id: number): Promise<void> {
+		if (this.scanning || this.suggesting || this.switching) return;
+		this.switching = true;
+		const v = veil(TEXT.header.switching);
+		let failed = '';
+		try {
+			const res = await fetchT(`${API_URL}/v1/me/character/select`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ characterId: id }) });
+			if (!res.ok) throw new Error(`server answered ${res.status}`);
+			// the game follows the server: wait until it plays this one, then a moment for it to draw
+			const api = this.api as { me?: (o: { ruleset: string }) => Promise<{ character_id?: number } | null> } | undefined;
+			for (const until = Date.now() + SWITCH_WAIT_MS; Date.now() < until;) {
+				const me = await api?.me?.({ ruleset: 'mania4k' }).catch(() => null);
+				if (Number(me?.character_id) === id) break;
+				await new Promise((r) => setTimeout(r, 400));
+			}
+			await new Promise((r) => setTimeout(r, SWITCH_SETTLE_MS));
+		} catch (e) {
+			this.log.error('switching character failed', e);
+			failed = TEXT.errors.switchFailed as string;
+		} finally {
+			await v.done();
+			this.switching = false;
 		}
-		// another character picked while this one's playlists were read: that pick wins
-		if (this.picking !== id) return;
-		const last = settings.playlistFor?.[String(characterId)];
-		const playlistId = playlists.find((p) => p.id === last)?.id ?? (playlists.length === 1 ? playlists[0]!.id : 0);
+		await this.loadCharacters();
+		if (failed) { this.store.set({ scan: { status: 'error', message: failed } }); return; }
 		// the last character's forecast goes: it isn't this one's
-		this.store.set({ characterId, playlists, playlistId, forecast: null });
-		this.rescanFor();
-	}
-
-	/** Picks the playlist another character's forecast reads, kept for next time, and scans it. */
-	private pickPlaylist(id: number): void {
-		const { characterId, settings } = this.store.get();
-		this.store.set({ playlistId: id });
-		this.changeSettings({ playlistFor: { ...settings.playlistFor, [String(characterId)]: id } });
+		this.store.set({ characterId: 0, playlists: [], playlistId: 0, forecast: null });
 		this.rescanFor();
 	}
 
@@ -277,6 +288,7 @@ export class QueueHelper extends ReactAddon {
 		const next = { ...settings, ...patch };
 		settingsStore.save(next);
 		setDebug(next.debug && next.keepSims);
+		setCallLog(next.debug);
 		// a new default look-ahead also sets the scan bar's field
 		this.store.set({ settings: next, lookAhead: patch.lookAhead !== undefined ? next.lookAhead : lookAhead });
 	}
@@ -293,7 +305,7 @@ export class QueueHelper extends ReactAddon {
 		cue('scan');
 		try {
 			const forecast = await untilStopped(runScan({
-				api: this.game.api,
+				api: this.api,
 				hours: store.get().lookAhead,
 				characterId: store.get().characterId,
 				playlistId: store.get().playlistId,
@@ -329,11 +341,10 @@ export class QueueHelper extends ReactAddon {
 				onSuggest={() => void this.suggest()}
 				onJam={(count) => void this.jam(count)}
 				onClose={() => this.setOpen(false)}
-				onCharacter={(id) => void this.pickCharacter(id)}
-				onPlaylist={(id) => this.pickPlaylist(id)}
+				onCharacter={(id) => void this.switchCharacter(id)}
 				onView={(view) => this.setView(view)}
 				onSettings={(patch) => this.changeSettings(patch)}
-				onExport={(part) => exportDebug(this.game.api, part)}
+				onExport={(part) => exportDebug(this.api, part)}
 				seenBefore={() => this.seenBefore}
 			/>
 		);
